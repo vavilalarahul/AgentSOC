@@ -1,0 +1,6 @@
+pandas
+networkx
+pydantic
+fastapi
+requests
+uvicorn
