@@ -186,7 +186,11 @@ def run_nce(eio: dict) -> tuple[list[AttackHypothesis], float]:
 
 
 if __name__ == "__main__":
-    # Smoke test NCE fallback
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        
+    # Smoke test NCE
     mock_eio = {
         "incident_id": "INC-0001",
         "actor": {"id": "user123", "type": "user", "privilege_tier": 2, "auth_strength": "password_only"},
@@ -200,4 +204,5 @@ if __name__ == "__main__":
     hyps, elapsed = run_nce(mock_eio)
     print(f"NCE finished in {elapsed:.2f} ms")
     for h in hyps:
-        print(h)
+        print(f"[{h.id}] {h.description} | MITRE: {h.mitre_techniques} | Confidence: {h.confidence} | FallbackUsed: {h.fallback_used}")
+
