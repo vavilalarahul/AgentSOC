@@ -84,8 +84,18 @@ def get_actor_info(user_id: str) -> dict:
 
 def get_target_info(host_id: str) -> dict:
     """
-    Returns: { asset_type, criticality, network_zone }
+    Returns: { asset_type, criticality, network_zone, criticality_known }
     Checks curated core first, else generates a deterministic fallback.
+
+    criticality_known distinguishes a REAL business-importance judgment
+    (from the curated core) from a GUESSED filler value (hash-derived
+    fallback, used only so downstream schema/display code always has a
+    number to show). This matters because flags.py's "critical asset"
+    signal must never fire off a guess -- widening or narrowing the
+    fallback's numeric range just changes what fraction of unknown hosts
+    get randomly mislabeled "critical" or "not critical"; it can't turn
+    a guess into real evidence. Only criticality_known=True values are
+    allowed to influence cross_tier / critical_destination_asset scoring.
     """
     curated = _load_curated().get("hosts", {})
     if host_id in curated:
@@ -94,12 +104,14 @@ def get_target_info(host_id: str) -> dict:
             "asset_type": c.get("asset_type", "workstation"),
             "criticality": c.get("criticality", 3),
             "network_zone": c.get("network_zone", "unknown"),
+            "criticality_known": True,
         }
 
     return {
         "asset_type": "workstation",
-        "criticality": _seeded_int(host_id, 1, 4),
+        "criticality": _seeded_int(host_id, 1, 4),  # filler only, not evidence -- see criticality_known
         "network_zone": "unknown",
+        "criticality_known": False,
     }
 
 

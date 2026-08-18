@@ -122,6 +122,12 @@ def load_normalized(path: str = RAW_CACHE_PATH) -> Iterator[dict]:
                 "event_type": f"{parsed.auth_type} {parsed.logon_type}".strip(),
                 "action": "login",
                 "outcome": outcome,
+                # LogOn / LogOff / TGS / TGT / AuthMap -- previously parsed
+                # then silently dropped. Needed downstream so brute-force
+                # and high-frequency detection can tell an actual login
+                # attempt apart from logoff/ticket-service housekeeping
+                # noise (see cluster.py / flags.py for where this matters).
+                "auth_orientation": parsed.auth_orientation,
             }
 
 

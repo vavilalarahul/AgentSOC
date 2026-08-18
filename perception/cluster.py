@@ -6,18 +6,14 @@ sub-component. Groups raw normalized rows by (user, target) so that a
 burst of related events (e.g. 3 failed logins + 1 success within 5 min)
 becomes ONE incident cluster instead of 4 separate alerts.
 
-Input:  the flat dicts yielded by normalize.load_normalized()
-        { time_raw, user, source, target, event_type, action, outcome }
+Input:
+    Flat normalized dictionaries from normalize.load_normalized()
 
-Output: a list of clusters, each ready to be handed to enrich.py, which
-        will fill in actor/entity/context lookups and finally produce
-        an EIO matching schema.py.
+Output:
+    List[Cluster]
 
-Design note on time: LANL's time_raw is a relative integer counter, not
-a real ISO timestamp. We treat 1 unit == 1 second (documented LANL
-convention), so a 5-minute observation window == 300 units. This is an
-assumption, not a guarantee from the dataset docs — revisit if LANL's
-own documentation ever states a different unit.
+The Cluster object contains helper properties that downstream modules
+(enrich.py, pipeline.py, NCE) can directly use without recomputing values.
 """
 
 from __future__ import annotations
@@ -25,7 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Iterable
 
-WINDOW_SECONDS = 300  # 5 minutes, per schema.py's event_statistics.observation_window
+# Default observation window (5 minutes = 300 seconds)
+DEFAULT_OBSERVATION_WINDOW = 300
 
 
 @dataclass
@@ -54,52 +51,153 @@ class Cluster:
     def end_time(self) -> int:
         return max(int(e["time_raw"]) for e in self.events)
 
+    @property
+    def duration(self) -> int:
+        """Duration of the cluster in seconds."""
+        return self.end_time - self.start_time
+
+    @property
+    def latest_event(self) -> dict:
+        """Most recent event in the cluster."""
+        return max(self.events, key=lambda e: int(e["time_raw"]))
+
+    @property
+    def first_event(self) -> dict:
+        """Earliest event in the cluster."""
+        return min(self.events, key=lambda e: int(e["time_raw"]))
+
+    @property
+    def outcome(self) -> str:
+        """
+        Overall cluster outcome.
+
+        success -> all events successful
+        failure -> all events failed
+        mixed   -> both success and failure present
+        unknown -> empty cluster (should never happen)
+        """
+        if not self.events:
+            return "unknown"
+
+        has_success = self.successful_attempts > 0
+        has_failure = self.failed_attempts > 0
+
+        if has_success and has_failure:
+            return "mixed"
+
+        if has_success:
+            return "success"
+
+        return "failure"
+
     def to_source_events(self) -> list[dict]:
-        """Shape matching schema.py's SourceEvent model."""
-        out = []
-        for i, e in enumerate(sorted(self.events, key=lambda x: int(x["time_raw"]))):
-            out.append({
-                "event_id": f"{self.user}-{self.target}-{e['time_raw']}-{i}",
-                "event_time": e["time_raw"],
-                "result": "Success" if e["outcome"] == "success" else "Failure",
-            })
-        return out
+        """
+        Converts raw clustered events into the format expected
+        by the Enriched Incident Object schema. Includes ALL event
+        orientations (LogOn/LogOff/TGS/TGT/AuthMap) -- this is the
+        schema-visible record of everything observed in the cluster.
+        """
+        output = []
+
+        for i, event in enumerate(sorted(self.events, key=lambda x: int(x["time_raw"]))):
+            output.append(
+                {
+                    "event_id": f"{self.user}-{self.target}-{event['time_raw']}-{i}",
+                    "event_time": event["time_raw"],
+                    "result": "Success"
+                    if event["outcome"] == "success"
+                    else "Failure",
+                }
+            )
+
+        return output
+
+    def logon_only_events(self) -> list[dict]:
+        """
+        Same shape as to_source_events(), but restricted to auth_orientation
+        == 'LogOn'. Internal-use only (not schema output) -- brute-force
+        sequence detection and high-frequency-burst detection need to
+        reason about actual login attempts specifically, not LogOff events
+        or TGS/TGT/AuthMap ticket-service chatter, which would otherwise
+        dilute or falsely trigger those signals (e.g. a LogOff "Success"
+        following a failed LogOn is not a successful brute-force).
+        """
+        logon_events = [e for e in self.events if e.get("auth_orientation") == "LogOn"]
+        output = []
+        for i, event in enumerate(sorted(logon_events, key=lambda x: int(x["time_raw"]))):
+            output.append(
+                {
+                    "event_time": event["time_raw"],
+                    "result": "Success" if event["outcome"] == "success" else "Failure",
+                }
+            )
+        return output
 
     def to_event_statistics(self) -> dict:
-        """Shape matching schema.py's EventStatistics model."""
+        """
+        Converts cluster statistics into the schema.py format.
+        """
         return {
-            "observation_window": f"{WINDOW_SECONDS // 60} minutes",
+            "observation_window": f"{DEFAULT_OBSERVATION_WINDOW // 60} minutes",
             "failed_attempts": self.failed_attempts,
             "successful_attempts": self.successful_attempts,
             "total_raw_events_clustered": self.total_events,
         }
 
 
-def cluster_events(rows: Iterable[dict], window_seconds: int = WINDOW_SECONDS) -> list[Cluster]:
+def cluster_events(
+    rows: Iterable[dict],
+    window_seconds: int = DEFAULT_OBSERVATION_WINDOW,
+) -> list[Cluster]:
     """
-    Group rows by (user, target), then within each group split into
-    separate clusters whenever the gap between consecutive events (sorted
-    by time) exceeds window_seconds. This is a real sliding-window split,
-    not just "one cluster per user/target pair forever" — a user hitting
-    the same target twice, hours apart, should be two incidents, not one.
+    Groups normalized events by (user, target), then splits each group
+    into multiple incident clusters whenever the gap between consecutive
+    events exceeds the observation window.
+
+    Example:
+
+        09:00
+        09:01
+        09:04
+            ↓
+        Cluster 1
+
+        16:15
+            ↓
+        Cluster 2
     """
+
     by_key: dict[tuple[str, str], list[dict]] = {}
+
     for row in rows:
         key = (row["user"], row["target"])
         by_key.setdefault(key, []).append(row)
 
     clusters: list[Cluster] = []
-    for (user, target), events in by_key.items():
-        events_sorted = sorted(events, key=lambda e: int(e["time_raw"]))
-        current = Cluster(user=user, target=target, events=[events_sorted[0]])
 
-        for ev in events_sorted[1:]:
-            gap = int(ev["time_raw"]) - current.end_time
+    for (user, target), events in by_key.items():
+
+        events_sorted = sorted(events, key=lambda e: int(e["time_raw"]))
+
+        current = Cluster(
+            user=user,
+            target=target,
+            events=[events_sorted[0]],
+        )
+
+        for event in events_sorted[1:]:
+
+            gap = int(event["time_raw"]) - current.end_time
+
             if gap <= window_seconds:
-                current.events.append(ev)
+                current.events.append(event)
             else:
                 clusters.append(current)
-                current = Cluster(user=user, target=target, events=[ev])
+                current = Cluster(
+                    user=user,
+                    target=target,
+                    events=[event],
+                )
 
         clusters.append(current)
 
@@ -107,25 +205,40 @@ def cluster_events(rows: Iterable[dict], window_seconds: int = WINDOW_SECONDS) -
 
 
 if __name__ == "__main__":
-    from normalize import load_normalized, RAW_CACHE_PATH
+
+    from normalize import RAW_CACHE_PATH, load_normalized
 
     rows = list(load_normalized(RAW_CACHE_PATH))
+
     print(f"Loaded {len(rows)} normalized rows")
 
     clusters = cluster_events(rows)
+
     print(f"Formed {len(clusters)} clusters")
 
     multi_event = [c for c in clusters if c.total_events > 1]
-    print(f"Clusters with >1 event (potential bursts/brute-force): {len(multi_event)}")
 
-    print("\nSample of first 3 clusters:")
-    for c in clusters[:3]:
-        print(f"  user={c.user!r} target={c.target!r} events={c.total_events} "
-              f"failed={c.failed_attempts} success={c.successful_attempts} "
-              f"span={c.start_time}-{c.end_time}")
+    print(
+        f"Clusters with >1 event (potential bursts/brute-force): {len(multi_event)}"
+    )
+
+    print("\nFirst three clusters:\n")
+
+    for cluster in clusters[:3]:
+        print(
+            f"User={cluster.user} | "
+            f"Target={cluster.target} | "
+            f"Events={cluster.total_events} | "
+            f"Outcome={cluster.outcome} | "
+            f"Failed={cluster.failed_attempts} | "
+            f"Success={cluster.successful_attempts} | "
+            f"Duration={cluster.duration}s"
+        )
 
     if multi_event:
-        print("\nExample multi-event cluster (source_events + stats):")
+
         example = max(multi_event, key=lambda c: c.total_events)
-        print("source_events:", example.to_source_events())
-        print("event_statistics:", example.to_event_statistics())
+
+        print("\nLargest Cluster\n")
+        print(example.to_event_statistics())
+        print(example.to_source_events())
