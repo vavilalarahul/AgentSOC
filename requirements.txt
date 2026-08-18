@@ -4,3 +4,5 @@ pydantic
 fastapi
 requests
 uvicorn
+python-dotenv
+flask
