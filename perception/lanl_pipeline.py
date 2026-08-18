@@ -66,7 +66,13 @@ class LANLSession:
 
         if self.auth_source.startswith(("http://", "https://")):
 
-            response = urllib.request.urlopen(self.auth_source)
+            req = urllib.request.Request(
+                self.auth_source,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                }
+            )
+            response = urllib.request.urlopen(req)
 
             if self.auth_source.lower().endswith(".gz"):
                 gz = gzip.GzipFile(fileobj=response)
