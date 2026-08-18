@@ -23,8 +23,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Default settings matching requirement constraints
-TIMEOUT_SEC = 10.0
-MAX_TOKENS = 700
+TIMEOUT_SEC = 15.0
+MAX_TOKENS = 2048
 TEMPERATURE = 0.2
 
 
