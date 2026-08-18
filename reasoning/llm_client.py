@@ -22,10 +22,6 @@ from dotenv import load_dotenv
 # Ensure environment variables are loaded
 load_dotenv()
 
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq").lower()
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
-
 # Default settings matching requirement constraints
 TIMEOUT_SEC = 10.0
 MAX_TOKENS = 700
@@ -43,18 +39,22 @@ def send_chat_completion(
         (response_text, None) if successful.
         (None, error_reason) if it failed or is unconfigured.
     """
-    # 1. Determine provider configuration
-    if LLM_PROVIDER == "openrouter":
+    # 1. Read provider configuration fresh from the environment
+    llm_provider = os.getenv("LLM_PROVIDER", "groq").lower()
+    groq_api_key = os.getenv("GROQ_API_KEY", "")
+    openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "")
+
+    if llm_provider == "openrouter":
         url = "https://openrouter.ai/api/v1/chat/completions"
-        model = "meta-llama/llama-3.3-70b-instruct:free"
-        api_key = OPENROUTER_API_KEY
+        model = "meta-llama/llama-3.3-70b-instruct"
+        api_key = openrouter_api_key
         if not api_key:
             return None, "OpenRouter API key (OPENROUTER_API_KEY) is not set in environment."
     else:
         # Default to Groq
         url = "https://api.groq.com/openai/v1/chat/completions"
         model = "openai/gpt-oss-120b"
-        api_key = GROQ_API_KEY
+        api_key = groq_api_key
         if not api_key:
             return None, "Groq API key (GROQ_API_KEY) is not set in environment."
 
@@ -64,7 +64,7 @@ def send_chat_completion(
     }
 
     # If OpenRouter is used, recommended headers include HTTP-Referer and X-Title
-    if LLM_PROVIDER == "openrouter":
+    if llm_provider == "openrouter":
         headers["HTTP-Referer"] = "https://github.com/google/agentsoc"
         headers["X-Title"] = "AgentSOC"
 
@@ -112,11 +112,15 @@ def send_chat_completion(
 
 if __name__ == "__main__":
     # Small test module
-    print(f"Configured LLM_PROVIDER: {LLM_PROVIDER}")
-    print(f"GROQ_API_KEY presence: {bool(GROQ_API_KEY)}")
-    print(f"OPENROUTER_API_KEY presence: {bool(OPENROUTER_API_KEY)}")
+    current_provider = os.getenv("LLM_PROVIDER", "groq").lower()
+    current_groq_key = os.getenv("GROQ_API_KEY", "")
+    current_openrouter_key = os.getenv("OPENROUTER_API_KEY", "")
 
-    if GROQ_API_KEY or OPENROUTER_API_KEY:
+    print(f"Configured LLM_PROVIDER: {current_provider}")
+    print(f"GROQ_API_KEY presence: {bool(current_groq_key)}")
+    print(f"OPENROUTER_API_KEY presence: {bool(current_openrouter_key)}")
+
+    if current_groq_key or current_openrouter_key:
         print("Testing live chat completion...")
         test_messages = [
             {"role": "system", "content": "You are a helpful assistant."},
