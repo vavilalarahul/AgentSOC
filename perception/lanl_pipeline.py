@@ -33,16 +33,25 @@ from perception.enrich import enrich_all
 from perception.flags import flags_all
 
 
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+
 class LANLSession:
 
     def __init__(
         self,
-        auth_source: str,
+        auth_source: str | None = None,
         redteam_source: str | None = None,
+        proc_source: str | None = None,
+        flows_source: str | None = None,
+        dns_source: str | None = None,
         end_time_sec: int = 500,
     ):
-        self.auth_source = auth_source
+        self.auth_source = auth_source or ""
         self.redteam_source = redteam_source
+        self.proc_source = proc_source or ""
+        self.flows_source = flows_source or ""
+        self.dns_source = dns_source or ""
         self.end_time_sec = int(end_time_sec)
 
         if self.end_time_sec < 0:
@@ -59,123 +68,106 @@ class LANLSession:
         self._temp_path = None
 
     # ---------------------------------------------------------------
-    # SOURCE
+    # SOURCE HELPERS
     # ---------------------------------------------------------------
 
-    def _open_source(self):
+    def _resolve_path(self, path: str) -> str:
+        if not path or path.startswith(("http://", "https://")):
+            return path
+        if os.path.exists(path):
+            return path
+        # Try resolving relative to PROJECT_ROOT
+        candidate = os.path.join(PROJECT_ROOT, path)
+        if os.path.exists(candidate):
+            return candidate
+        return path
 
-        if self.auth_source.startswith(("http://", "https://")):
+    def _open_stream(self, source_path: str):
+        if not source_path:
+            return None
 
-            req = urllib.request.Request(
-                self.auth_source,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                }
-            )
-            response = urllib.request.urlopen(req)
+        if source_path.startswith(("http://", "https://")):
+            try:
+                req = urllib.request.Request(
+                    source_path,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                    }
+                )
+                response = urllib.request.urlopen(req, timeout=60)
 
-            if self.auth_source.lower().endswith(".gz"):
-                gz = gzip.GzipFile(fileobj=response)
+                if source_path.lower().endswith(".gz"):
+                    gz = gzip.GzipFile(fileobj=response)
+                    return io.TextIOWrapper(
+                        gz,
+                        encoding="utf-8",
+                        errors="replace",
+                    )
 
                 return io.TextIOWrapper(
-                    gz,
+                    response,
                     encoding="utf-8",
                     errors="replace",
                 )
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Cannot fetch remote URL '{source_path}': {exc}. "
+                    "LANL website uses temporary signed data-fence links. "
+                    "Please use a local sample path (e.g., 'data/raw/auth_sample.txt', 'data/raw/proc_sample.txt') or provide an active download URL."
+                )
 
-            return io.TextIOWrapper(
-                response,
-                encoding="utf-8",
-                errors="replace",
-            )
+        resolved_path = self._resolve_path(source_path)
 
-        if self.auth_source.lower().endswith(".gz"):
-
+        if resolved_path.lower().endswith(".gz"):
+            if not os.path.exists(resolved_path):
+                raise RuntimeError(f"Local file '{source_path}' not found. Please check file path.")
             return gzip.open(
-                self.auth_source,
+                resolved_path,
                 "rt",
                 encoding="utf-8",
                 errors="replace",
             )
 
-        return open(
-            self.auth_source,
-            "r",
-            encoding="utf-8",
-            errors="replace",
-        )
+        if os.path.exists(resolved_path):
+            return open(
+                resolved_path,
+                "r",
+                encoding="utf-8",
+                errors="replace",
+            )
+
+        raise RuntimeError(f"File or resource not found: '{source_path}' (resolved: '{resolved_path}')")
 
     # ---------------------------------------------------------------
     # REDTEAM
     # ---------------------------------------------------------------
 
     def _load_redteam(self, source):
-
         if not source:
             return set()
 
         pairs = set()
-
         stream = None
 
         try:
-
-            if source.startswith(("http://", "https://")):
-
-                response = urllib.request.urlopen(source)
-
-                if source.lower().endswith(".gz"):
-                    gz = gzip.GzipFile(fileobj=response)
-
-                    stream = io.TextIOWrapper(
-                        gz,
-                        encoding="utf-8",
-                        errors="replace",
-                    )
-                else:
-                    stream = io.TextIOWrapper(
-                        response,
-                        encoding="utf-8",
-                        errors="replace",
-                    )
-
-            elif source.lower().endswith(".gz"):
-
-                stream = gzip.open(
-                    source,
-                    "rt",
-                    encoding="utf-8",
-                    errors="replace",
-                )
-
-            else:
-
-                stream = open(
-                    source,
-                    "r",
-                    encoding="utf-8",
-                    errors="replace",
-                )
+            stream = self._open_stream(source)
+            if not stream:
+                return set()
 
             reader = csv.reader(stream)
-
             for row in reader:
-
                 if len(row) < 4:
                     continue
 
                 user = row[1].split("@")[0]
                 destination = row[3]
 
-                pairs.add(
-                    (user, destination)
-                )
+                pairs.add((user, destination))
 
         except Exception:
             return set()
 
         finally:
-
             if stream:
                 try:
                     stream.close()
@@ -185,75 +177,68 @@ class LANLSession:
         return pairs
 
     # ---------------------------------------------------------------
-    # BUILD TEMPORARY DATASET
+    # BUILD TEMPORARY DATASET ACROSS SOURCES
     # ---------------------------------------------------------------
 
     def _build_slice_file(self):
-
         fd, path = tempfile.mkstemp(
             prefix="agentsoc_slice_",
             suffix=".txt",
         )
-
         os.close(fd)
 
         rows_written = 0
+        sources_to_read = []
 
-        stream = self._open_source()
+        if self.auth_source:
+            sources_to_read.append(self.auth_source)
+        if self.proc_source:
+            sources_to_read.append(self.proc_source)
+        if self.flows_source:
+            sources_to_read.append(self.flows_source)
+        if self.dns_source:
+            sources_to_read.append(self.dns_source)
 
-        try:
+        # If redteam is passed as the primary source
+        if not sources_to_read and self.redteam_source:
+            sources_to_read.append(self.redteam_source)
 
-            writer_file = open(
-                path,
-                "w",
-                encoding="utf-8",
-                newline="",
-            )
+        with open(path, "w", encoding="utf-8", newline="") as writer_file:
+            for src_item in sources_to_read:
+                stream = self._open_stream(src_item)
+                if not stream:
+                    continue
+                try:
+                    for line in stream:
+                        line = line.strip()
+                        if not line:
+                            continue
 
-            try:
+                        fields = line.split(",")
+                        if not fields:
+                            continue
 
-                for line in stream:
+                        try:
+                            timestamp = int(fields[0].strip())
+                        except ValueError:
+                            continue
 
-                    line = line.strip()
+                        if timestamp > self.end_time_sec:
+                            # Note: in multi-file, time may be ordered per file
+                            if len(sources_to_read) == 1:
+                                break
+                            else:
+                                continue
 
-                    if not line:
-                        continue
-
-                    fields = line.split(",")
-
-                    if len(fields) != 9:
-                        continue
-
+                        writer_file.write(line + "\n")
+                        rows_written += 1
+                finally:
                     try:
-                        timestamp = int(fields[0])
-                    except ValueError:
-                        continue
-
-                    # ------------------------------------------------
-                    # IMPORTANT:
-                    #
-                    # The requested slice is ALWAYS measured from
-                    # the beginning of the dataset.
-                    #
-                    # Example:
-                    #     end_time = 500
-                    #     -> keep 0 <= timestamp <= 500
-                    # ------------------------------------------------
-
-                    if timestamp > self.end_time_sec:
-                        break
-
-                    writer_file.write(line + "\n")
-                    rows_written += 1
-
-            finally:
-                writer_file.close()
-
-        finally:
-            stream.close()
+                        stream.close()
+                    except Exception:
+                        pass
 
         self._temp_path = path
-
         return path, rows_written
 
     # ---------------------------------------------------------------
@@ -393,9 +378,14 @@ class LANLSession:
                     }
                 )
 
-            self.all_eios = cleaned
+            # Accumulate EIOs across dataset loads (de-duplicate by incident_id)
+            existing_ids = {e.get("incident_id") for e in self.all_eios}
+            for eio in cleaned:
+                if eio.get("incident_id") not in existing_ids:
+                    self.all_eios.append(eio)
+                    existing_ids.add(eio.get("incident_id"))
 
-            self.total_events = len(
+            self.total_events = self.total_events + len(
                 normalized
             )
 
@@ -611,20 +601,123 @@ class LANLSession:
         }
 
     def get_iks(self):
-
-        from knowledge_store.store import (
-            _load_curated,
-        )
+        from knowledge_store.store import _load_curated, get_actor_info, get_target_info
 
         data = _load_curated()
+        curated_users = dict(data.get("users", {}))
+        curated_hosts = dict(data.get("hosts", {}))
+        curated_edges = list(data.get("network_edges", []))
+        group_memberships = dict(data.get("group_memberships", {}))
+
+        discovered_users = {}
+        discovered_hosts = {}
+        discovered_edges = set()
+        discovered_processes = []
+
+        for eio in self.all_eios:
+            actor = eio.get("actor", {})
+            src = eio.get("source_entity", {})
+            tgt = eio.get("target_entity", {})
+            details = eio.get("details", {})
+            stats = eio.get("event_statistics", {})
+
+            u_id = actor.get("id")
+            if u_id and u_id != "UNKNOWN":
+                if u_id not in discovered_users:
+                    discovered_users[u_id] = {
+                        "type": actor.get("type", "user"),
+                        "department": actor.get("department", "Unknown"),
+                        "privilege_tier": actor.get("privilege_tier", 3),
+                        "role": "Curated Baseline" if u_id in curated_users else "Discovered in Telemetry",
+                        "auth_strength": actor.get("auth_strength", "standard"),
+                        "source": "Curated" if u_id in curated_users else "Active Dataset",
+                        "events_count": 0,
+                    }
+                discovered_users[u_id]["events_count"] += stats.get("total_raw_events_clustered", 1)
+
+            s_host = src.get("host_or_ip")
+            if s_host and s_host != "UNKNOWN":
+                if s_host not in discovered_hosts:
+                    discovered_hosts[s_host] = {
+                        "asset_type": src.get("asset_type", "workstation"),
+                        "criticality": src.get("criticality", 3),
+                        "network_zone": src.get("network_zone", "corp-lan"),
+                        "hostname": s_host,
+                        "source": "Curated" if s_host in curated_hosts else "Active Dataset",
+                        "connections": 0,
+                    }
+                discovered_hosts[s_host]["connections"] += 1
+
+            t_host = tgt.get("host_or_ip")
+            if t_host and t_host != "UNKNOWN":
+                if t_host not in discovered_hosts:
+                    discovered_hosts[t_host] = {
+                        "asset_type": tgt.get("asset_type", "server"),
+                        "criticality": tgt.get("criticality", 5),
+                        "network_zone": tgt.get("network_zone", "prod-core"),
+                        "hostname": t_host,
+                        "source": "Curated" if t_host in curated_hosts else "Active Dataset",
+                        "connections": 0,
+                    }
+                discovered_hosts[t_host]["connections"] = discovered_hosts[t_host].get("connections", 0) + 1
+
+            if s_host and t_host and s_host != t_host:
+                proto = tgt.get("protocol") or details.get("auth_protocol") or "TCP"
+                discovered_edges.add((s_host, t_host, proto))
+
+            proc_name = details.get("process_name")
+            if proc_name:
+                discovered_processes.append({
+                    "user": u_id,
+                    "host": s_host,
+                    "process_name": proc_name,
+                    "action": details.get("action", "execute"),
+                    "time": eio.get("event_core", {}).get("event_time_raw", "unknown"),
+                })
+
+        # Merge curated users and hosts
+        combined_users = {}
+        for u, val in curated_users.items():
+            combined_users[u] = dict(val)
+            combined_users[u]["source"] = "Curated Baseline"
+            combined_users[u]["events_count"] = discovered_users.get(u, {}).get("events_count", 0)
+
+        for u, val in discovered_users.items():
+            if u not in combined_users:
+                combined_users[u] = dict(val)
+
+        combined_hosts = {}
+        for h, val in curated_hosts.items():
+            combined_hosts[h] = dict(val)
+            combined_hosts[h]["source"] = "Curated Baseline"
+
+        for h, val in discovered_hosts.items():
+            if h not in combined_hosts:
+                combined_hosts[h] = dict(val)
 
         return {
-            "users":
-                data.get("users", {}),
-
-            "hosts":
-                data.get("hosts", {}),
+            "users": combined_users,
+            "hosts": combined_hosts,
+            "network_edges": curated_edges,
+            "discovered_edges": [{"source": e[0], "target": e[1], "protocol": e[2]} for e in list(discovered_edges)[:50]],
+            "group_memberships": group_memberships,
+            "discovered_processes": discovered_processes[:50],
+            "active_dataset": {
+                "auth_source": self.auth_source or None,
+                "proc_source": self.proc_source or None,
+                "flows_source": self.flows_source or None,
+                "dns_source": self.dns_source or None,
+            },
+            "counts": {
+                "total_users": len(combined_users),
+                "discovered_users": len(discovered_users),
+                "total_hosts": len(combined_hosts),
+                "discovered_hosts": len(discovered_hosts),
+                "discovered_connections": len(discovered_edges),
+                "discovered_processes": len(discovered_processes),
+            }
         }
+
 
     # ---------------------------------------------------------------
     # CLEANUP

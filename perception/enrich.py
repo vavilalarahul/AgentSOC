@@ -49,6 +49,42 @@ def _stub_risk_indicators() -> dict:
     }
 
 
+def _build_details(events: list) -> tuple[dict, str]:
+    """Infer the `details` dict and log_category from normalized events.
+    Returns (details_dict, log_category_str)."""
+    # Process events: 5-column format sets auth_orientation='Process'
+    proc_events = [e for e in events if e.get("auth_orientation") == "Process"]
+    if proc_events:
+        proc_names = list(dict.fromkeys(
+            e["process_name"] for e in proc_events if e.get("process_name")
+        ))
+        return (
+            {
+                "process_name": proc_names[0] if proc_names else "unknown",
+                "all_processes": proc_names,
+                "action": proc_events[0].get("action", "process_start"),
+            },
+            "process",
+        )
+
+    # DNS events
+    dns_events = [e for e in events if e.get("auth_orientation") == "DNS"]
+    if dns_events:
+        return ({"query_type": "DNS lookup"}, "dns")
+
+    # Network flow events (9-column non-auth)
+    flow_events = [e for e in events if e.get("auth_orientation") == "NetworkFlow"]
+    if flow_events:
+        proto = flow_events[0].get("protocol", "TCP")
+        return ({"protocol": proto, "direction": "outbound"}, "netflow")
+
+    # Default: authentication (Kerberos)
+    return (
+        {"auth_protocol": "Kerberos", "logon_type": "Network", "ticket_type": "TGT"},
+        "auth",
+    )
+
+
 def enrich_cluster(cluster, incident_index: int, seen_before: bool) -> dict:
     """
     Build a schema-shaped EIO dict from one Cluster.
@@ -64,6 +100,8 @@ def enrich_cluster(cluster, incident_index: int, seen_before: bool) -> dict:
     source_host = cluster.events[0]["source"]
     source_info = get_target_info(source_host)
 
+    details, log_category = _build_details(cluster.events)
+
     baseline = (
         f"{cluster.user} has prior access to {cluster.target} (seen earlier in this batch)"
         if seen_before 
@@ -75,7 +113,7 @@ def enrich_cluster(cluster, incident_index: int, seen_before: bool) -> dict:
         "schema_version": "2.0",
         "ingestion": {
             "source_system": "LANL-auth-sim",
-            "log_category": "auth",
+            "log_category": log_category,
             "raw_event_ref": f"raw:{cluster.user}:{cluster.target}:{cluster.start_time}-{cluster.end_time}",
         },
         "event_core": {
@@ -113,7 +151,7 @@ def enrich_cluster(cluster, incident_index: int, seen_before: bool) -> dict:
         },
         "event_statistics": cluster.to_event_statistics(),
         "risk_indicators": _stub_risk_indicators(),  # filled by flags.py
-        "details": {"auth_protocol": "Kerberos", "logon_type": "Network", "ticket_type": "TGT"},
+        "details": details,
         "source_events": cluster.to_source_events(),
         "enrichment_meta": {
             "enriched_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),

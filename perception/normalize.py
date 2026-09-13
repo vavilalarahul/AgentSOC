@@ -76,6 +76,128 @@ class RawAuthRow:
     result: str  # "Success" | "Fail" (LANL's literal values)
 
 
+def _strip_domain(user_at_domain: str) -> str:
+    """'U123@DOM1' -> 'U123'. Falls back to the raw string if no '@' present."""
+    if not user_at_domain:
+        return "UNKNOWN"
+    return user_at_domain.split("@")[0] if "@" in user_at_domain else user_at_domain
+
+
+def detect_and_parse_row(fields: list[str]) -> dict | None:
+    """
+    Auto-detect and normalize rows from LANL datasets:
+    - Auth (9 fields): time, src_user, dest_user, src_comp, dest_comp, auth_type, logon_type, auth_orient, outcome
+    - Process (5 fields): time, user, comp, process_name, start_end
+    - Flows (9 fields - network flow): time, duration, src_comp, src_port, dest_comp, dest_port, protocol, packet_count, byte_count
+    - Redteam (4 fields): time, user, src_comp, dest_comp
+    - DNS (3 fields): time, src_comp, resolved_comp
+    """
+    n = len(fields)
+    if n == 0:
+        return None
+
+    # Redteam format: 4 columns (time, user, src_comp, dest_comp)
+    if n == 4:
+        time_raw = fields[0].strip()
+        user = _strip_domain(fields[1].strip())
+        src = fields[2].strip()
+        dst = fields[3].strip()
+        return {
+            "time_raw": time_raw,
+            "user": user,
+            "source": src,
+            "target": dst,
+            "event_type": "RedTeam Activity",
+            "action": "redteam_activity",
+            "outcome": "success",
+            "auth_orientation": "RedTeam",
+            "is_redteam": True,
+        }
+
+    # Process format: 5 columns (time, user@domain, comp, process_name, start_end)
+    if n == 5:
+        time_raw = fields[0].strip()
+        user = _strip_domain(fields[1].strip())
+        comp = fields[2].strip()
+        proc = fields[3].strip()
+        action_flag = fields[4].strip()
+        return {
+            "time_raw": time_raw,
+            "user": user,
+            "source": comp,
+            "target": comp,
+            "event_type": f"Process {proc} {action_flag}",
+            "action": f"process_{action_flag.lower()}",
+            "outcome": "success",
+            "auth_orientation": "Process",
+            "process_name": proc,
+        }
+
+    # DNS format: 3 columns (time, src_comp, resolved_comp)
+    if n == 3:
+        time_raw = fields[0].strip()
+        src = fields[1].strip()
+        dst = fields[2].strip()
+        return {
+            "time_raw": time_raw,
+            "user": "SYSTEM",
+            "source": src,
+            "target": dst,
+            "event_type": "DNS Query",
+            "action": "dns_lookup",
+            "outcome": "success",
+            "auth_orientation": "DNS",
+        }
+
+    # 9 columns can be Auth OR Network Flow
+    if n == 9:
+        # Check if column 8 looks like success/fail or byte count
+        col8 = fields[8].strip().lower()
+        if col8.startswith("succ") or col8.startswith("fail"):
+            # Authentication format
+            outcome = "success" if col8.startswith("succ") else "failure"
+            user = _strip_domain(fields[1].strip())
+            return {
+                "time_raw": fields[0].strip(),
+                "user": user,
+                "source": fields[3].strip(),
+                "target": fields[4].strip(),
+                "event_type": f"{fields[5].strip()} {fields[6].strip()}".strip(),
+                "action": "login",
+                "outcome": outcome,
+                "auth_orientation": fields[7].strip(),
+            }
+        else:
+            # Network Flow format: time, duration, src_comp, src_port, dest_comp, dest_port, protocol, packet_count, byte_count
+            proto = fields[6].strip()
+            return {
+                "time_raw": fields[0].strip(),
+                "user": "SYSTEM",
+                "source": fields[2].strip(),
+                "target": fields[4].strip(),
+                "event_type": f"Flow {proto} {fields[3].strip()}->{fields[5].strip()}",
+                "action": "network_flow",
+                "outcome": "success",
+                "auth_orientation": "Network",
+                "protocol": proto,
+            }
+
+    # Fallback for generic formats
+    if n >= 2:
+        return {
+            "time_raw": fields[0].strip(),
+            "user": _strip_domain(fields[1].strip()) if n > 1 else "UNKNOWN",
+            "source": fields[2].strip() if n > 2 else "UNKNOWN",
+            "target": fields[3].strip() if n > 3 else (fields[2].strip() if n > 2 else "UNKNOWN"),
+            "event_type": "Generic Event",
+            "action": "telemetry",
+            "outcome": "success",
+            "auth_orientation": "Log",
+        }
+
+    return None
+
+
 def _parse_row(fields: list[str]) -> RawAuthRow | None:
     if len(fields) != 9:
         return None  # skip malformed lines rather than crash the whole run
@@ -92,50 +214,34 @@ def _parse_row(fields: list[str]) -> RawAuthRow | None:
     )
 
 
-def _strip_domain(user_at_domain: str) -> str:
-    """'U123@DOM1' -> 'U123'. Falls back to the raw string if no '@' present."""
-    return user_at_domain.split("@")[0] if "@" in user_at_domain else user_at_domain
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def load_normalized(path: str = RAW_CACHE_PATH) -> Iterator[dict]:
     """
     Read the cached LANL sample and yield normalized event dicts:
-      { time, user, source, target, event_type, outcome }
-    This is the flat shape cluster.py's clustering key (user, target) and
-    schema.py's EventCore/Actor/SourceEntity/TargetEntity are built from.
+      { time_raw, user, source, target, event_type, action, outcome, auth_orientation }
+    Auto-detects format (Auth, Process, Flows, DNS, Redteam) per row or dataset.
     """
-    with open(path, "r", encoding="utf-8") as f:
+    resolved_path = path
+    if not os.path.exists(resolved_path):
+        candidate = os.path.join(PROJECT_ROOT, path)
+        if os.path.exists(candidate):
+            resolved_path = candidate
+
+    with open(resolved_path, "r", encoding="utf-8") as f:
         reader = csv.reader(f)
         for line_no, fields in enumerate(reader, start=1):
-            parsed = _parse_row(fields)
-            if parsed is None:
-                print(f"Skipping malformed row {line_no}: {fields}")
+            if not fields:
                 continue
-
-            outcome = "success" if parsed.result.strip().lower().startswith("success") else "failure"
-
-            yield {
-                "time_raw": parsed.time_raw,
-                "user": _strip_domain(parsed.source_user),
-                "source": parsed.source_computer,
-                "target": parsed.dest_computer,
-                "event_type": f"{parsed.auth_type} {parsed.logon_type}".strip(),
-                "action": "login",
-                "outcome": outcome,
-                # LogOn / LogOff / TGS / TGT / AuthMap -- previously parsed
-                # then silently dropped. Needed downstream so brute-force
-                # and high-frequency detection can tell an actual login
-                # attempt apart from logoff/ticket-service housekeeping
-                # noise (see cluster.py / flags.py for where this matters).
-                "auth_orientation": parsed.auth_orientation,
-            }
+            parsed_dict = detect_and_parse_row(fields)
+            if parsed_dict is None:
+                continue
+            yield parsed_dict
 
 
 if __name__ == "__main__":
-    # Usage:
-    #   python perception/normalize.py <signed-url> [n_rows]
     import sys
-
     if len(sys.argv) < 2:
         print("Usage: python perception/normalize.py <url> [n_rows]")
         sys.exit(1)
@@ -149,4 +255,4 @@ if __name__ == "__main__":
     for i, row in enumerate(load_normalized()):
         if i >= 5:
             break
-        print(row)
+        print(row)

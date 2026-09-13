@@ -168,6 +168,41 @@ class TestPerceptionPipeline(unittest.TestCase):
 
         os.remove(log)
 
+    def test_multi_dataset_formats_normalization(self):
+        """
+        Verify that Process, Network Flows, DNS, and Redteam formats are normalized properly.
+        """
+        from perception.normalize import detect_and_parse_row
+
+        # Process log (5 fields)
+        proc_row = ["10", "U123@DOM1", "C100", "P1234", "Start"]
+        proc_norm = detect_and_parse_row(proc_row)
+        self.assertIsNotNone(proc_norm)
+        self.assertEqual(proc_norm["user"], "U123")
+        self.assertEqual(proc_norm["action"], "process_start")
+        self.assertEqual(proc_norm["process_name"], "P1234")
+
+        # Network flow log (9 fields)
+        flow_row = ["20", "60", "C100", "445", "C200", "445", "6", "10", "2048"]
+        flow_norm = detect_and_parse_row(flow_row)
+        self.assertIsNotNone(flow_norm)
+        self.assertEqual(flow_norm["source"], "C100")
+        self.assertEqual(flow_norm["target"], "C200")
+        self.assertEqual(flow_norm["action"], "network_flow")
+
+        # DNS log (3 fields)
+        dns_row = ["30", "C100", "C999"]
+        dns_norm = detect_and_parse_row(dns_row)
+        self.assertIsNotNone(dns_norm)
+        self.assertEqual(dns_norm["action"], "dns_lookup")
+
+        # Redteam log (4 fields)
+        red_row = ["40", "U777@DOM1", "C100", "C200"]
+        red_norm = detect_and_parse_row(red_row)
+        self.assertIsNotNone(red_norm)
+        self.assertEqual(red_norm["user"], "U777")
+        self.assertTrue(red_norm.get("is_redteam"))
+
 
 if __name__ == "__main__":
     unittest.main()

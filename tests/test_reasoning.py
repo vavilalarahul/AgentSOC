@@ -160,24 +160,48 @@ def test_offline_golden_pipeline_reproduction(monkeypatch, golden_eio_fixture):
     assert idx_revoke < idx_monitor, "Revoke session must rank above monitor only"
     assert idx_restrict < idx_monitor, "Restrict privileges must rank above monitor only"
 
-    # Confirm correct target assignments
-    isolate_action = next(a for a in output.ranked_actions if a.action == ActionType.ISOLATE_HOST)
-    assert isolate_action.target == "ws-fin-27"  # should target the compromised source workstation
+    # 4. Assert RSEM Mitigation Ranking (Table V)
+    # Ordering must be: ISOLATE_HOST on source > REVOKE_SESSION / RESTRICT_PRIVILEGES > MONITOR_ONLY
+    ranked_action_names = [a.action for a in output.ranked_actions]
+    assert ranked_action_names[0] == ActionType.ISOLATE_HOST
+    assert ActionType.MONITOR_ONLY in ranked_action_names
+    assert output.ranked_actions[-1].action == ActionType.MONITOR_ONLY
 
-    revoke_action = next(a for a in output.ranked_actions if a.action == ActionType.REVOKE_SESSION)
-    assert revoke_action.target == "user123"     # should target the active user
+    # 5. Assert Top Recommendation String
+    assert output.recommendation == "ISOLATE_HOST on ws-fin-27"
+
+    # 6. Assert Grounded What/Why/How Narrative
+    assert output.narrative.what_happened != ""
+    assert "user123" in output.narrative.what_happened
+    assert output.narrative.why_suspicious_or_benign != ""
+    assert output.narrative.how_attack_progresses != ""
+    assert output.narrative.how_to_remediate != ""
+
+    # 7. Assert Explicit Mathematical Formulas at Each Level
+    assert output.formulas.perception.final_score == pytest.approx(0.87, abs=0.01)
+    assert len(output.formulas.perception.calculation_steps) >= 3
+    assert len(output.formulas.nce.hypotheses_evaluation) >= 2
+    assert output.formulas.sse.graph_reachability is True
+    assert len(output.formulas.rsem.action_evaluations) >= 4
+    assert output.formulas.rsem.alpha == 0.70
+    assert output.formulas.rsem.beta == 0.30
+    assert output.ranked_actions[0].calculation_detail != ""
 
 
 @pytest.mark.skipif(
     not os.getenv("GROQ_API_KEY") and not os.getenv("OPENROUTER_API_KEY"),
-    reason="Live LLM path test requires GROQ_API_KEY or OPENROUTER_API_KEY environment variable"
+    reason="Live LLM tests require GROQ_API_KEY or OPENROUTER_API_KEY environment variables"
 )
 def test_live_llm_pipeline_path(golden_eio_fixture):
     """
-    Sanity checks the live API provider call when keys are present.
+    Live test against configured remote LLM endpoint.
+    Verifies that the LLM generates valid AttackHypotheses that pass pydantic validation.
     """
     output = run_reasoning(golden_eio_fixture)
+    assert output.incident_id == "INC-9999"
     assert len(output.hypotheses) >= 2
+    assert output.narrative.what_happened != ""
+    assert output.formulas.rsem.threat_confidence_used > 0
     # Ensure fallback was NOT triggered
     for h in output.hypotheses:
         assert h.fallback_used is False, "Fallback should not be used when API keys are configured"

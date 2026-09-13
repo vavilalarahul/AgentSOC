@@ -18,7 +18,7 @@ import time
 
 from knowledge_store import graph
 from knowledge_store.store import get_actor_info, get_target_info
-from reasoning.schema import AttackHypothesis, StructuralValidation, Feasibility
+from reasoning.schema import AttackHypothesis, StructuralValidation, Feasibility, SSEFormulaBreakdown
 
 
 def _resolve_protocol(eio: dict) -> str | None:
@@ -36,11 +36,11 @@ def _resolve_protocol(eio: dict) -> str | None:
 def run_sse(
     eio: dict,
     hypotheses: list[AttackHypothesis]
-) -> tuple[list[StructuralValidation], float]:
+) -> tuple[list[StructuralValidation], SSEFormulaBreakdown, float]:
     """
     Evaluates each AttackHypothesis against topology constraints.
     Returns:
-        (structural_validations, elapsed_ms)
+        (structural_validations, sse_formula, elapsed_ms)
     """
     start_time = time.perf_counter()
 
@@ -63,10 +63,15 @@ def run_sse(
         tgt_info.get("criticality_known")
     )
 
+    path_ok = graph.path_exists(g, source_host, target_host, protocol) if is_curated else False
+
     validations = []
+    calc_steps = [
+        f"1. Node Curation Check: Actor '{actor_id}', Source '{source_host}', Target '{target_host}' -> Curated = {is_curated}",
+        f"2. Graph Network Reachability: PathExists(G, '{source_host}', '{target_host}', proto='{protocol or 'ANY'}') -> Reachable = {path_ok}",
+    ]
 
     for hyp in hypotheses:
-        # Determine if hypothesis is benign based on description or MITRE ID presence
         is_benign = (
             "benign" in hyp.description.lower() or
             "misconfiguration" in hyp.description.lower() or
@@ -82,10 +87,10 @@ def run_sse(
                     reason=f"No service/task associated with {actor_id} (uncurated node/actor)"
                 )
             )
+            calc_steps.append(f"   * [{hyp.id}] Infeasible: Uncurated identity/host nodes in enterprise CMDB.")
             continue
 
         # Rule 2: Physical network path verification
-        path_ok = graph.path_exists(g, source_host, target_host, protocol)
         if not path_ok:
             validations.append(
                 StructuralValidation(
@@ -94,11 +99,11 @@ def run_sse(
                     reason=f"No network path exists from {source_host} to {target_host} over {protocol or 'any protocol'}"
                 )
             )
+            calc_steps.append(f"   * [{hyp.id}] Infeasible: Network firewall/segmentation blocks path.")
             continue
 
         # Rule 3: Privilege and capability verification
         if is_benign:
-            # Benign administration needs domain admin or specific administrative role
             has_admin_rights = graph.group_permits(actor_id, "domain-admins") or graph.group_permits(actor_id, "it-ops-group")
             if not has_admin_rights:
                 validations.append(
@@ -108,6 +113,7 @@ def run_sse(
                         reason=f"No service/task associated with {actor_id}"
                     )
                 )
+                calc_steps.append(f"   * [{hyp.id}] Infeasible: User lacks administrative group permissions for benign maintenance.")
             else:
                 validations.append(
                     StructuralValidation(
@@ -116,9 +122,8 @@ def run_sse(
                         reason="Administrative access permitted by privilege level/group"
                     )
                 )
+                calc_steps.append(f"   * [{hyp.id}] Feasible: User belongs to administrative group.")
         else:
-            # Attack hypothesis (Credential Misuse or Lateral Movement)
-            # Check if group membership permits direct pivot (e.g. smb-prod-core-access)
             has_pivot_perm = (
                 graph.group_permits(actor_id, "domain-admins") or
                 graph.group_permits(actor_id, "smb-prod-core-access") or
@@ -133,10 +138,8 @@ def run_sse(
                         reason=f"Network path exists; group allows {protocol or 'SMB/Kerberos'} pivot"
                     )
                 )
+                calc_steps.append(f"   * [{hyp.id}] Feasible: Active network routing and group permissions permit pivot.")
             else:
-                # If no direct group permit, check for cross-tier boundary breach
-                # Privilege tier 1 is highest. If target is high criticality and user has lower privileges,
-                # it is conditionally feasible (e.g. needs credentials).
                 target_criticality = tgt_info.get("criticality", 3)
                 actor_tier = actor_info.get("privilege_tier", 3)
 
@@ -148,6 +151,7 @@ def run_sse(
                             reason="Feasible if Tier-1 credentials exist on target host"
                         )
                     )
+                    calc_steps.append(f"   * [{hyp.id}] Conditional: Feasible under stolen credential assumption on target host.")
                 else:
                     validations.append(
                         StructuralValidation(
@@ -156,9 +160,18 @@ def run_sse(
                             reason="Privilege levels and group memberships do not permit pivot"
                         )
                     )
+                    calc_steps.append(f"   * [{hyp.id}] Infeasible: Privilege constraints prevent attack trajectory.")
+
+    calc_steps.append("3. Structural Grounding Filter: Only Feasible & Conditional hypotheses propagate to RSEM.")
+    sse_formula = SSEFormulaBreakdown(
+        graph_reachability=path_ok,
+        curated_status=is_curated,
+        privilege_valid=any(v.feasible in (Feasibility.FEASIBLE, Feasibility.CONDITIONAL) for v in validations),
+        calculation_steps=calc_steps,
+    )
 
     elapsed = (time.perf_counter() - start_time) * 1000.0
-    return validations, elapsed
+    return validations, sse_formula, elapsed
 
 
 if __name__ == "__main__":

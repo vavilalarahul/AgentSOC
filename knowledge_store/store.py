@@ -125,6 +125,58 @@ def has_prior_access(user_id: str, host_id: str, seen_pairs: set[tuple[str, str]
     return (user_id, host_id) in seen_pairs
 
 
+# ---------------------------------------------------------------
+# DYNAMIC OPERATIONAL STATE (Closed-Loop Sense-Reason-Act)
+# ---------------------------------------------------------------
+
+_dynamic_hosts_state: dict[str, str] = {}
+_dynamic_users_state: dict[str, str] = {}
+_audit_records: list[dict] = []
+
+
+def update_host_status(host_id: str, status: str) -> None:
+    """Updates host operational status (e.g. 'ISOLATED', 'QUARANTINED', 'ACTIVE')."""
+    _dynamic_hosts_state[host_id] = status
+
+
+def update_user_status(user_id: str, status: str) -> None:
+    """Updates user operational status (e.g. 'SESSION_REVOKED', 'MFA_ENFORCED', 'ACTIVE')."""
+    _dynamic_users_state[user_id] = status
+
+
+def get_host_status(host_id: str) -> str:
+    """Returns the current dynamic host status, defaulting to 'ACTIVE'."""
+    return _dynamic_hosts_state.get(host_id, "ACTIVE")
+
+
+def get_user_status(user_id: str) -> str:
+    """Returns the current dynamic user status, defaulting to 'ACTIVE'."""
+    return _dynamic_users_state.get(user_id, "ACTIVE")
+
+
+def record_action_audit(record: dict) -> None:
+    """Logs an executed action/playbook audit entry into the knowledge store."""
+    _audit_records.append(record)
+
+
+def get_dynamic_state() -> dict:
+    """Returns the dynamic behavioral and operational state of the knowledge store."""
+    return {
+        "hosts": dict(_dynamic_hosts_state),
+        "users": dict(_dynamic_users_state),
+        "audit_records_count": len(_audit_records),
+        "recent_audits": _audit_records[-10:],
+    }
+
+
+def reset_dynamic_state() -> None:
+    """Resets dynamic operational state during session re-initialization."""
+    global _dynamic_hosts_state, _dynamic_users_state, _audit_records
+    _dynamic_hosts_state = {}
+    _dynamic_users_state = {}
+    _audit_records = []
+
+
 if __name__ == "__main__":
     # Smoke test: one curated user, one curated host, one of each fallback
     print("Curated user U317:", get_actor_info("U317"))
@@ -138,4 +190,4 @@ if __name__ == "__main__":
     a1 = get_actor_info("U9999")
     a2 = get_actor_info("U9999")
     assert a1 == a2, "fallback should be deterministic across calls"
-    print("\nDeterminism check passed.")
+    print("\nDeterminism check passed.")

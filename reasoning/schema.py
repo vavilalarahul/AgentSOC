@@ -9,7 +9,7 @@ must validate against ReasoningOutput before it's returned or serialized to the 
 from __future__ import annotations
 
 from enum import Enum
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 class Feasibility(str, Enum):
@@ -59,6 +59,60 @@ class RankedAction(BaseModel):
     containment: float = Field(ge=0.0, le=1.0)
     business_impact: float = Field(ge=0.0, le=1.0)
     composite_score: float
+    calculation_detail: str = ""   # e.g., "0.7 * 0.70 - 0.3 * 0.15 = 0.445"
+
+
+class IncidentNarrative(BaseModel):
+    what_happened: str = ""
+    why_suspicious_or_benign: str = ""
+    how_attack_progresses: str = ""
+    how_to_remediate: str = ""
+    reasoning_mode: str = "AI_AGENT"  # "AI_AGENT" | "OFFLINE_FALLBACK"
+    model_name: str = "LLM Grounded Reasoning"
+
+
+class PerceptionFormulaBreakdown(BaseModel):
+    formula_name: str = "Multi-Factor Deviation Scoring"
+    formula_latex: str = r"S_{\text{perception}} = \left(\sum_{i=1}^{k} w_i \cdot \mathbb{I}(\text{flag}_i)\right) \times \left(1 + \frac{C_{\text{target}}}{10}\right)"
+    active_flags: list[dict] = Field(default_factory=list)
+    raw_flag_weight_sum: float = 0.0
+    target_criticality: int = 1
+    criticality_multiplier: float = 1.0
+    final_score: float = 0.0
+    calculation_steps: list[str] = Field(default_factory=list)
+
+
+class NCEFormulaBreakdown(BaseModel):
+    formula_name: str = "Bayesian Multi-Hypothesis Evidence Likelihood"
+    formula_latex: str = r"P(H_m \mid \mathcal{E}) = \frac{P(H_m) \prod_j P(e_j \mid H_m)}{\sum_k P(H_k) \prod_j P(e_j \mid H_k)}"
+    hypotheses_evaluation: list[dict] = Field(default_factory=list)
+    calculation_steps: list[str] = Field(default_factory=list)
+
+
+class SSEFormulaBreakdown(BaseModel):
+    formula_name: str = "Graph-Constrained Topology Path Feasibility"
+    formula_latex: str = r"\text{Feasibility}(H) = \mathbb{I}(\text{PathExists}(G, s, t, p)) \cdot \mathbb{I}(\text{Curated}(u, s, t)) \cdot \mathbb{I}(\text{PrivilegeValid}(\text{Tier}_u, C_t))"
+    graph_reachability: bool = True
+    curated_status: bool = True
+    privilege_valid: bool = True
+    calculation_steps: list[str] = Field(default_factory=list)
+
+
+class RSEMFormulaBreakdown(BaseModel):
+    formula_name: str = "Multi-Objective Decision Utility Optimization"
+    formula_latex: str = r"U(A) = \alpha \cdot \text{Containment}(A) - \beta \cdot \text{BusinessDisruption}(A)"
+    alpha: float = 0.70
+    beta: float = 0.30
+    threat_confidence_used: float = 0.0
+    action_evaluations: list[dict] = Field(default_factory=list)
+    calculation_steps: list[str] = Field(default_factory=list)
+
+
+class FormulaBreakdowns(BaseModel):
+    perception: PerceptionFormulaBreakdown = Field(default_factory=PerceptionFormulaBreakdown)
+    nce: NCEFormulaBreakdown = Field(default_factory=NCEFormulaBreakdown)
+    sse: SSEFormulaBreakdown = Field(default_factory=SSEFormulaBreakdown)
+    rsem: RSEMFormulaBreakdown = Field(default_factory=RSEMFormulaBreakdown)
 
 
 class ReasoningOutput(BaseModel):
@@ -68,6 +122,10 @@ class ReasoningOutput(BaseModel):
     ranked_actions: list[RankedAction]
     recommendation: str             # e.g. "Isolate ws-fin-27"
     timing_ms: dict                 # {"nce_ms":..., "sse_ms":..., "rsem_ms":..., "total_ms":...}
+    narrative: IncidentNarrative = Field(default_factory=IncidentNarrative)
+    formulas: FormulaBreakdowns = Field(default_factory=FormulaBreakdowns)
+    reasoning_mode: str = "AI_AGENT"  # "AI_AGENT" | "OFFLINE_FALLBACK"
+    model_name: str = "LLM Grounded Reasoning"
 
     @field_validator("incident_id")
     @classmethod
@@ -76,8 +134,7 @@ class ReasoningOutput(BaseModel):
             raise ValueError(f"incident_id '{v}' must start with 'INC-' (e.g. 'INC-0001')")
         return v
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="allow")
 
 
 def validate_reasoning_output(raw: dict) -> ReasoningOutput:

@@ -15,7 +15,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 # ---------------------------------------------------------------------------
@@ -209,11 +209,10 @@ class EnrichedIncidentObject(BaseModel):
             raise ValueError("source_events must contain at least one raw event — an EIO with no evidence is not a valid incident")
         return v
 
-    class Config:
         # Reject unknown fields outright rather than silently dropping them —
         # if upstream code starts emitting a field not in the schema, that's
         # a signal to update this contract deliberately, not a thing to ignore.
-        extra = "forbid"
+        model_config = ConfigDict(extra="forbid")
 
 
 # ---------------------------------------------------------------------------
