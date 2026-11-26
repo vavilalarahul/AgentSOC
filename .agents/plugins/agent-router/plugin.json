@@ -1,0 +1,6 @@
+{
+  "name": "agent-router",
+  "displayName": "AgentRouter",
+  "version": "1.0.0",
+  "description": "AgentRouter MCP integration for multi-agent delegation"
+}

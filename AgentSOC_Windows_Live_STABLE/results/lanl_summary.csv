@@ -1,0 +1,20 @@
+metric,value,notes
+source_reference,LANL Cyber1 Authentication Stream (auth.txt.gz),CSR LANL Unified Host and Network Dataset (redacted tokens)
+start_line,1,Beginning of stream
+number_of_lines,5000,First 5000 lines of streaming slice
+time_window,1 to 41 seconds,Time window within 500s session time slice
+raw_events,5000,Total raw auth events
+clustered_incidents,2487,Clustered Enriched Incident Objects (EIOs)
+cross_tier_access_flagged,110,Critical destination asset / cross-tier boundary flags
+brute_force_flagged,1,Brute-force-then-success pattern incidents
+high_risk_deviation_threshold,>= 0.50,Confidence of flags cutoff
+high_risk_deviations_flagged,2,Incidents with confidence >= 0.50
+sse_all_hypotheses_infeasible_before,2487,100.0% rejected prior to Phase 3 uncurated reachability rule
+sse_all_hypotheses_infeasible_after,587,23.6% after Phase 3 (conditional reachability on observed edges)
+sse_benign_infeasible_after,587,Benign hypotheses marked infeasible
+sse_feasible_count_after,2,Curated explicit graph paths
+sse_conditional_count_after,3796,Observed telemetry graph edges on uncurated identities
+sse_infeasible_count_after,1176,No observed path or explicit policy blocks
+action_isolate_host_count,1878,75.5%
+action_monitor_only_count,589,23.7%
+action_revoke_session_count,20,0.8%

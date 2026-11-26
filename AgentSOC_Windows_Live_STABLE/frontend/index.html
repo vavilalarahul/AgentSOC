@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentSOC — Multi-Layer Autonomous SOC Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-base: #06090e;
+            --bg-surface: #0a1017;
+            --bg-panel: #0f1824;
+            --bg-card: #152233;
+            --bg-card-hover: #1b2d44;
+            --border-subtle: #1e3149;
+            --border-highlight: #2f4e75;
+            --text-main: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-blue: #38bdf8;
+            --accent-blue-dim: rgba(56, 189, 248, 0.12);
+            --accent-green: #10b981;
+            --accent-green-dim: rgba(16, 185, 129, 0.12);
+            --accent-yellow: #f59e0b;
+            --accent-yellow-dim: rgba(245, 158, 11, 0.12);
+            --accent-red: #f43f5e;
+            --accent-red-dim: rgba(244, 63, 94, 0.12);
+            --accent-purple: #a855f7;
+            --accent-purple-dim: rgba(168, 85, 247, 0.12);
+            --font-main: 'Plus Jakarta Sans', system-ui, sans-serif;
+            --font-heading: 'Outfit', sans-serif;
+            --font-mono: 'Fira Code', monospace;
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 14px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* TOP GLOBAL HEADER */
+        header {
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 10px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-shrink: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #0284c7, #6366f1);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-heading);
+            font-weight: 900;
+            font-size: 17px;
+            color: #fff;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+        }
+
+        .brand-title {
+            font-family: var(--font-heading);
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+            background: linear-gradient(90deg, #f1f5f9, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-subtitle {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        /* PRIMARY PAGE NAVIGATION (MULTI-PAGE ARCHITECTURE) */
+        nav.page-nav {
+            display: flex;
+            gap: 6px;
+            background: var(--bg-panel);
+            padding: 4px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .nav-link {
+            padding: 7px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.15s ease;
+        }
+        .nav-link:hover { color: var(--text-main); background: rgba(255,255,255,0.03); }
+        .nav-link.active {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: #fff;
+            box-shadow: 0 0 12px rgba(37, 99, 235, 0.35);
+        }
+
+        /* QUICK INGESTION BAR */
+        .ingestion-bar {
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 8px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+            font-size: 12px;
+        }
+
+        .ingest-form {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            flex-wrap: wrap;
+        }
+
+        .input-box {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-family: var(--font-mono);
+            outline: none;
+        }
+        .input-box:focus { border-color: var(--accent-blue); }
+
+        .preset-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .preset-btn:hover { color: var(--accent-blue); border-color: var(--accent-blue); }
+
+        .btn {
+            padding: 6px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+        .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+        .btn-primary:hover { filter: brightness(1.1); }
+        .btn-secondary { background: var(--bg-card); border-color: var(--border-subtle); color: var(--text-secondary); }
+        .btn-secondary:hover { color: var(--text-main); border-color: var(--border-highlight); }
+        .btn-success { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.35); color: var(--accent-green); }
+        .btn-success:hover { background: rgba(16, 185, 129, 0.25); }
+        .btn-warning { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.35); color: var(--accent-yellow); }
+        .btn-danger { background: rgba(244, 63, 94, 0.15); border-color: rgba(244, 63, 94, 0.35); color: var(--accent-red); }
+
+        /* KPI BAR */
+        .kpi-bar {
+            background: #080d14;
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 6px 24px;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            overflow-x: auto;
+            flex-shrink: 0;
+            font-size: 11px;
+        }
+        .kpi-col { display: flex; align-items: center; gap: 8px; }
+        .kpi-title { color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+        .kpi-num { font-size: 14px; font-weight: 700; font-family: var(--font-mono); color: var(--text-main); }
+        .kpi-sep { width: 1px; height: 16px; background: var(--border-subtle); }
+
+        /* MAIN PAGES CONTAINER */
+        main.content-area {
+            flex: 1;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .view-page {
+            display: none;
+            padding: 24px;
+            flex-direction: column;
+            gap: 20px;
+            min-height: 100%;
+        }
+        .view-page.active {
+            display: flex;
+        }
+
+        /* SECTION HEADERS */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 14px;
+            gap: 16px;
+        }
+        .page-title {
+            font-family: var(--font-heading);
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .page-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            max-width: 800px;
+        }
+
+        /* CARDS & GRIDS */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 10px;
+        }
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+        }
+        .data-label { color: var(--text-muted); font-size: 12px; }
+        .data-val { font-family: var(--font-mono); font-weight: 600; color: var(--text-main); }
+
+        /* TABLES */
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            background: var(--bg-panel);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+        th {
+            background: rgba(255,255,255,0.02);
+            color: var(--text-secondary);
+            padding: 10px 14px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-subtle);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        td { padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); color: var(--text-main); }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+
+        /* BADGES */
+        .badge {
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .badge-red { background: var(--accent-red-dim); color: var(--accent-red); border: 1px solid rgba(244, 63, 94, 0.3); }
+        .badge-yellow { background: var(--accent-yellow-dim); color: var(--accent-yellow); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-blue { background: var(--accent-blue-dim); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3); }
+        .badge-green { background: var(--accent-green-dim); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-purple { background: var(--accent-purple-dim); color: var(--accent-purple); border: 1px solid rgba(168, 85, 247, 0.3); }
+
+        /* FORMULA BOX */
+        .formula-box {
+            background: #03060a;
+            border: 1px solid var(--border-subtle);
+            border-left: 3px solid var(--accent-blue);
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--accent-blue);
+        }
+
+        /* LOADING OVERLAY */
+        .loading-banner {
+            display: none;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: var(--accent-blue);
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 600;
+            align-items: center;
+            gap: 10px;
+            margin: 0 24px;
+        }
+        .loading-banner.active { display: flex; }
+
+        .spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(56, 189, 248, 0.3);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* WORKBENCH INCIDENT DETAIL DRAWER */
+        .workbench-split {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 16px;
+            height: calc(100vh - 170px);
+        }
+        .queue-pane {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .queue-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .queue-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .queue-card:hover { border-color: var(--border-highlight); }
+        .queue-card.active {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+            background: #192a3e;
+        }
+
+        .dossier-full {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            gap: 16px;
+        }
+
+        /* LATENCY FOOTER */
+        footer {
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-subtle);
+            padding: 8px 24px;
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            font-family: var(--font-mono);
+        }
+
+        .empty-placeholder {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        /* FLOATING LLM CONNECTION INDICATOR */
+        .llm-floating {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 9999;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 13px;
+            border: 1px solid var(--border-subtle);
+            border-radius: 999px;
+            background: rgba(10, 16, 23, 0.94);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+            font-size: 11px;
+            font-weight: 700;
+            font-family: var(--font-main);
+            cursor: default;
+            user-select: none;
+        }
+        .llm-floating .llm-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex: 0 0 8px;
+        }
+        .llm-floating.connected { color: var(--accent-green); border-color: rgba(16,185,129,.35); }
+        .llm-floating.connected .llm-dot { background: var(--accent-green); box-shadow: 0 0 9px rgba(16,185,129,.7); }
+        .llm-floating.disconnected { color: var(--accent-red); border-color: rgba(244,63,94,.35); }
+        .llm-floating.disconnected .llm-dot { background: var(--accent-red); }
+        .llm-floating.fallback { color: var(--accent-yellow); border-color: rgba(245,158,11,.35); }
+        .llm-floating.fallback .llm-dot { background: var(--accent-yellow); box-shadow: 0 0 8px rgba(245,158,11,.45); }
+        .llm-floating.rate-limited { color: #f97316; border-color: rgba(249,115,22,.35); }
+        .llm-floating.rate-limited .llm-dot { background: #f97316; box-shadow: 0 0 8px rgba(249,115,22,.5); }
+        .llm-floating.checking { color: var(--text-secondary); }
+        .llm-floating.checking .llm-dot { background: var(--text-muted); }
+
+    </style>
+</head>
+<body>
+
+    <div id="llmFloating" class="llm-floating checking" title="Checking LLM connectivity">
+        <span class="llm-dot"></span>
+        <span id="llmFloatingText">LLM checking…</span>
+    </div>
+
+    <!-- TOP GLOBAL HEADER -->
+    <header>
+        <div class="brand" onclick="switchPage('workbench')">
+            <div class="brand-logo">AS</div>
+            <div>
+                <div class="brand-title">AgentSOC Multi-Layer Platform</div>
+                <div class="brand-subtitle">IEEE ICAIC 2026 Reference Architecture</div>
+            </div>
+        </div>
+
+        <!-- MULTI-PAGE NAVIGATION -->
+        <nav class="page-nav">
+            <button class="nav-link active" onclick="switchPage('workbench')"><span>🖥️</span> Alert Workbench</button>
+            <button class="nav-link" onclick="switchPage('perception')"><span>🧬</span> Layer 1: Perception</button>
+            <button class="nav-link" onclick="switchPage('reasoning')"><span>🧠</span> Layer 2: Reasoning</button>
+            <button class="nav-link" onclick="switchPage('action')"><span>🛡️</span> Layer 3: Action & Playbooks</button>
+            <button class="nav-link" onclick="switchPage('iks')"><span>📚</span> Knowledge Store</button>
+            <button class="nav-link" onclick="switchPage('closedloop')"><span>🔄</span> Closed-Loop & State</button>
+        </nav>
+
+
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <button class="btn btn-secondary" id="btnFleetModal" onclick="toggleFleetModal()" style="border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08); color: var(--accent-blue);">
+                <span>💻</span> Fleet Nodes: <b id="fleetNodeCount" style="color: #fff; margin-left: 4px;">0 Online</b>
+            </button>
+            <span id="sessionPill" class="badge badge-yellow">Session Idle</span>
+            <button class="btn btn-secondary" onclick="resetSession()"><span>↺</span> Reset</button>
+        </div>
+    </header>
+
+    <!-- INGESTION CONTROL STRIP -->
+    <div class="ingestion-bar">
+        <div class="ingest-form">
+            <span style="font-weight: 600; color: var(--text-secondary);">Telemetry Source:</span>
+            <input type="text" id="sourceInput" class="input-box" style="width: 320px;" value="data/raw/auth_sample.txt" placeholder="File path or https:// LANL URL..." />
+            
+            <div style="display: flex; gap: 4px;">
+                <button class="preset-btn" onclick="setSource('data/raw/auth_sample.txt')">📁 Local Auth (5k Sample)</button>
+                <button class="preset-btn" onclick="setSource('data/raw/proc_sample.txt')">📁 Local Proc Sample</button>
+                <button class="preset-btn" onclick="setSource('data/raw/redteam_sample.txt')">📁 Local RedTeam Sample</button>
+            </div>
+
+            <span style="color: var(--text-muted); margin-left: 8px;">Time Window:</span>
+            <input type="number" id="timeSliceInput" class="input-box" style="width: 70px;" value="500" />
+            <span style="color: var(--text-muted);">sec</span>
+
+            <button class="btn btn-primary" id="btnStart" onclick="startPipeline()"><span>▶</span> Start Pipeline</button>
+            <button class="btn btn-secondary" id="btnLoadSlice" onclick="loadNextSlice()"><span>⏩</span> Ingest Slice</button>
+        </div>
+    </div>
+
+    <!-- REAL-TIME STREAMING CONTROLS -->
+    <div class="ingestion-bar" style="background:#070b12;">
+        <div class="ingest-form">
+            <span style="font-weight:700;color:var(--accent-green);">● REAL-TIME STREAM</span>
+            <input type="text" id="liveAuthInput" class="input-box" style="width:220px;" value="data/raw/auth_sample.txt" placeholder="AUTH file" />
+            <input type="text" id="liveProcInput" class="input-box" style="width:190px;" placeholder="PROC file (optional)" />
+            <input type="text" id="liveFlowsInput" class="input-box" style="width:190px;" placeholder="FLOWS file (optional)" />
+            <input type="text" id="liveDnsInput" class="input-box" style="width:190px;" placeholder="DNS file (optional)" />
+            <span style="color:var(--text-muted);">Speed</span>
+            <input type="number" id="liveSpeedInput" class="input-box" style="width:70px;" value="20" min="0.1" step="0.1" />
+            <span style="color:var(--text-muted);">x</span>
+            <button class="btn btn-success" id="btnLiveStart" onclick="startRealtimeStream()">▶ Start Replay</button>
+            <button class="btn btn-primary" id="btnWindowsLive" onclick="startWindowsLiveStream()">🪟 Windows Security Live (Read-Only)</button>
+            <button class="btn btn-danger" id="btnLiveStop" onclick="stopRealtimeStream()" disabled>■ Stop</button>
+            <span id="liveStatusText" class="badge badge-yellow">Stream Idle</span>
+            <span id="liveRecommendation" class="badge badge-blue">Recommendation: waiting for telemetry · NO ACTION EXECUTED</span>
+        </div>
+    </div>
+
+    <!-- STREAMING LOADING BANNER -->
+    <div class="loading-banner" id="loadingBanner">
+        <div class="spinner"></div>
+        <span id="loadingMsg">Downloading and streaming remote LANL dataset... Please wait.</span>
+    </div>
+
+    <!-- KPI STRIP -->
+    <div class="kpi-bar">
+        <div class="kpi-col"><span class="kpi-title">Fleet Laptops</span><span class="kpi-num" id="kpiFleetNodes" style="color: var(--accent-blue);">0 Connected</span></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-col"><span class="kpi-title">Raw Ingested Events</span><span class="kpi-num" id="kpiEvents">0</span></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-col"><span class="kpi-title">Clustered Incidents (EIOs)</span><span class="kpi-num" id="kpiEios">0</span></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-col"><span class="kpi-title">High Risk Deviations</span><span class="kpi-num" id="kpiHigh" style="color: var(--accent-red);">0</span></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-col"><span class="kpi-title">Active Host Isolations</span><span class="kpi-num" id="kpiIsolations" style="color: var(--accent-yellow);">0</span></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-col"><span class="kpi-title">Revoked Credentials</span><span class="kpi-num" id="kpiRevocations" style="color: var(--accent-purple);">0</span></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-col"><span class="kpi-title">Current Selection</span><span class="kpi-num" id="kpiActiveIncident" style="color: var(--accent-blue);">None</span></div>
+    </div>
+
+    <!-- MAIN MULTI-PAGE CONTENT AREA -->
+    <main class="content-area">
+
+        <!-- ============================================================ -->
+        <!-- PAGE 1: WORKBENCH (ALERT STREAM & DUAL-PANE INVESTIGATION)   -->
+        <!-- ============================================================ -->
+        <section class="view-page active" id="page-workbench">
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>🖥️</span> Security Operations Analyst Workbench</div>
+                    <div class="page-desc">Comprehensive alert queue and interactive incident triage. Select an incident to inspect across all architectural layers.</div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" onclick="runPOCDemo()"><span>⚡</span> Load Paper POC (INC-POC-001)</button>
+                </div>
+            </div>
+
+            <div class="card" id="liveSecurityPanel" style="margin-bottom:12px; border-color: rgba(34,197,94,0.25);">
+                <div class="card-header">
+                    <span class="card-title">🛡️ Live Security Telemetry</span>
+                    <span id="liveExecutionModeBadge" class="badge badge-blue">READ-ONLY · SIMULATION ONLY</span>
+                </div>
+                <div id="liveCurrentEvent" style="padding:10px; color:var(--text-secondary);">Waiting for genuine live telemetry…</div>
+                <div style="overflow:auto; max-height:190px; margin-top:8px;">
+                    <table class="data-table">
+                        <thead><tr><th>Time</th><th>Event ID</th><th>Channel</th><th>Event</th><th>User</th><th>Host</th><th>Outcome</th><th>Incident Recommendation</th></tr></thead>
+                        <tbody id="liveEventTimeline"><tr><td colspan="8" class="empty-placeholder">No live events yet.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="workbench-split">
+                <!-- LEFT: INCIDENT QUEUE -->
+                <div class="queue-pane">
+                    <div style="padding: 10px; border-bottom: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px;">
+                        <input type="text" id="queueSearchInput" class="input-box" placeholder="Filter by User, Host, ID..." oninput="renderIncidentQueue()" />
+                        <div style="display: flex; gap: 4px;">
+                            <button class="preset-btn active" id="fltAll" onclick="setQueueFilter('all')">All</button>
+                            <button class="preset-btn" id="fltHigh" onclick="setQueueFilter('high')">High Risk</button>
+                            <button class="preset-btn" id="fltBrute" onclick="setQueueFilter('brute')">Brute-Force</button>
+                            <button class="preset-btn" id="fltCross" onclick="setQueueFilter('cross')">Cross-Tier</button>
+                        </div>
+                    </div>
+                    <div class="queue-scroll" id="incidentQueueList">
+                        <div class="empty-placeholder">No alerts loaded. Click Start Pipeline or Load Slice.</div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: INCIDENT DOSSIER -->
+                <div class="dossier-full" id="workbenchDossier">
+                    <div class="empty-placeholder">
+                        <div style="font-size: 32px; margin-bottom: 10px;">🛡️</div>
+                        <div style="font-size: 16px; font-weight: 700; color: var(--text-main);">No Incident Selected</div>
+                        <div style="margin-top: 6px;">Select an alert from the queue or click "Load Paper POC" to deep-dive into telemetry, reasoning, playbooks, and state.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE 2: LAYER 1: PERCEPTION LAYER DEEP DIVE                  -->
+        <!-- ============================================================ -->
+        <section class="view-page" id="page-perception">
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>🧬</span> Layer 1: Perception & Ingestion Engine</div>
+                    <div class="page-desc">Alert Normalization ➔ Sliding-Window Event Clustering ➔ Enterprise Knowledge Store Contextualization ➔ Deviation Flag Scoring.</div>
+                </div>
+                <div id="perceptionActiveBadge"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📐 Perception Mathematical Scoring Function</span>
+                    <span class="badge badge-blue">Paper Eq. Level 1</span>
+                </div>
+                <div class="formula-box">
+                    S_perception = ( Σ w_i · 1(flag_i) ) × ( 1 + Criticality_target / 10 )
+                </div>
+                <div style="font-size: 13px; color: var(--text-secondary); margin-top: 6px;">
+                    Combines weighted deviation flags (brute-force: 0.35, cross-tier: 0.30, rare destination: 0.20, first access: 0.15) scaled by destination asset criticality.
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- IAM & CMDB ENRICHMENT -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🏢 Enterprise IAM & CMDB Graph Resolution</span>
+                    </div>
+                    <div id="perceptionEntityDetails">
+                        <div class="empty-placeholder">Select an incident to view IAM / CMDB attributes.</div>
+                    </div>
+                </div>
+
+                <!-- DEVIATION FLAGS & ATT&CK HINTS -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🚩 Behavioral Deviations & MITRE ATT&CK Hints</span>
+                    </div>
+                    <div id="perceptionFlagsDetails">
+                        <div class="empty-placeholder">Select an incident to view deviation flags.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RAW NORMALIZED TELEMETRY TIMELINE -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📜 Clustered Raw Authentication Events Timeline</span>
+                    <span id="perceptionClusterCount" class="badge badge-purple">0 events</span>
+                </div>
+                <div class="table-wrap">
+                    <table id="perceptionEventsTable">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Windows Event ID</th>
+                                <th>Timestamp</th>
+                                <th>Actor (User)</th>
+                                <th>Source Host</th>
+                                <th>Target Host</th>
+                                <th>Protocol</th>
+                                <th>Action</th>
+                                <th>Result</th>
+                            </tr>
+                        </thead>
+                        <tbody id="perceptionEventsBody">
+                            <tr><td colspan="9" class="empty-placeholder">No events available.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE 3: LAYER 2: AGENTIC REASONING LAYER                     -->
+        <!-- ============================================================ -->
+        <section class="view-page" id="page-reasoning">
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>🧠</span> Layer 2: Agentic Reasoning (NCE ➔ SSE ➔ RSEM)</div>
+                    <div class="page-desc">Anticipatory attack path hypothesis generation grounded in MITRE ATT&CK, graph topology feasibility validation, and quantitative risk utility ranking.</div>
+                </div>
+                <button class="btn btn-primary" onclick="reRunReasoning()"><span>↺</span> Re-Evaluate Reasoning</button>
+            </div>
+
+            <div class="card" style="border-left: 4px solid var(--accent-green);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Optimal Mitigation Recommendation (RSEM Utility Maximized)</span>
+                        <div id="reasoningTopRecommendation" style="font-size: 20px; font-weight: 800; color: var(--accent-green); font-family: var(--font-mono); margin-top: 4px;">
+                            WAITING_FOR_TELEMETRY
+                        </div>
+                    </div>
+                    <span id="reasoningModeBadge" class="badge badge-green">AI Agent Grounded</span>
+                </div>
+            </div>
+
+            <!-- NARRATIVE WHAT / WHY / HOW -->
+            <div class="card-grid grid-2">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">📌 What Happened</span></div>
+                    <div id="reasoningWhat" style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">-</div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">🔍 Why It Is Suspicious</span></div>
+                    <div id="reasoningWhy" style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">-</div>
+                </div>
+            </div>
+
+            <!-- NCE HYPOTHESES & SSE GRAPH SIMULATION -->
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🎯 NCE Attack Hypotheses (MITRE Grounded)</span>
+                    </div>
+                    <div id="reasoningHypothesesList" style="display: flex; flex-direction: column; gap: 10px;">
+                        <div class="empty-placeholder">Select an incident to view hypotheses.</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🌐 SSE Structural Feasibility (Topology Validation)</span>
+                    </div>
+                    <div id="reasoningSseList" style="display: flex; flex-direction: column; gap: 10px;">
+                        <div class="empty-placeholder">Select an incident to view structural validation.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RSEM DECISION EVALUATION MATRIX -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">⚖️ RSEM Decision Evaluation Matrix (Paper Equation 1)</span>
+                    <span class="badge badge-yellow">α = 0.70, β = 0.30</span>
+                </div>
+                <div class="formula-box">
+                    Composite Utility Score = (0.70 × Containment) - (0.30 × Business Disruption Impact)
+                </div>
+                <div class="table-wrap" style="margin-top: 10px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Candidate Defensive Action</th>
+                                <th>Target Entity</th>
+                                <th>Containment</th>
+                                <th>Business Disruption</th>
+                                <th>Exact Mathematical Substitution</th>
+                                <th>Utility Score U(A)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reasoningRsemTableBody">
+                            <tr><td colspan="7" class="empty-placeholder">No action evaluations available.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE 4: LAYER 3: ACTION & PLAYBOOK LAYER                     -->
+        <!-- ============================================================ -->
+        <section class="view-page" id="page-action">
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>🛡️</span> Layer 3: Action & Adaptive Playbook Layer</div>
+                    <div class="page-desc">Contextual action recommendation, enterprise policy safety evaluation, and recommendation-only live telemetry analysis.</div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="triggerPlaybookExecution(true)"><span>🧪</span> Test Dry-Run Simulation</button>
+                    <button class="btn btn-success" onclick="triggerPlaybookExecution(false)"><span>🚀</span> Approve & Execute Live</button>
+                    <button class="btn btn-danger" onclick="triggerRollback()"><span>⏪</span> Rollback Mitigations</button>
+                </div>
+            </div>
+
+            <!-- PLAYBOOK OVERVIEW & GUARDRAILS EVALUATION -->
+            <div class="grid-2">
+                <div class="card" style="background: rgba(56, 189, 248, 0.03); border-color: rgba(56, 189, 248, 0.3);">
+                    <div class="card-header">
+                        <span class="card-title">📋 Synthesized Adaptive Playbook</span>
+                        <span id="pbIdBadge" class="badge badge-blue">PB-INC-0001</span>
+                    </div>
+                    <div style="font-size: 16px; font-weight: 700; color: var(--text-main);" id="pbIntent">Lateral Movement Containment</div>
+                    <div class="data-row"><span class="data-label">Estimated Containment</span><span class="data-val" id="pbContainment" style="color: var(--accent-green);">92%</span></div>
+                    <div class="data-row"><span class="data-label">Projected Business Disruption</span><span class="data-val" id="pbDisruption" style="color: var(--text-muted);">15%</span></div>
+                    <div class="data-row"><span class="data-label">Total Multi-Step Operations</span><span class="data-val" id="pbStepsCount">4 steps</span></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🛡️ Policy & Safety Guardrails Assessment</span>
+                        <span id="grAuthStatus" class="badge badge-green">AUTONOMOUS_APPROVED</span>
+                    </div>
+                    <div id="grRationale" style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">All policy guardrails satisfied. Safe for autonomous execution.</div>
+                    <div id="grChecksList" style="display: flex; flex-direction: column; gap: 4px; margin-top: 8px;"></div>
+                </div>
+            </div>
+
+            <!-- ORDERED PLAYBOOK STEPS -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">⚡ Multi-Step Defensive Operations Sequence (Context-Driven)</span>
+                </div>
+                <div id="actionStepsList" style="display: flex; flex-direction: column; gap: 10px;">
+                    <div class="empty-placeholder">Select an incident to view synthesized playbook steps.</div>
+                </div>
+            </div>
+
+            <!-- LIVE AUDIT LOG CONSOLE -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📜 Execution Interface Connector Audit Log</span>
+                    <span id="execStatusBadge" class="badge badge-yellow">READY</span>
+                </div>
+                <div id="execConsole" style="background: #03060a; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 12px; font-family: var(--font-mono); font-size: 11px; color: #a5f3fc; max-height: 180px; overflow-y: auto;">
+                    <div>[READY] Connector interfaces initialized. Click 'Test Dry-Run' or 'Approve & Execute Live'.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE 5: INTERNAL KNOWLEDGE STORE (CMDB, IAM & TOPOLOGY)      -->
+        <!-- ============================================================ -->
+        <section class="view-page" id="page-iks">
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>📚</span> Internal Knowledge Store (CMDB, IAM & Topology)</div>
+                    <div class="page-desc">The enterprise knowledge base uniting asset & service metadata (CMDB), identity privilege structures (IAM), 50-node synthetic network topology graph, and Active Directory group capabilities.</div>
+                </div>
+                <button class="btn btn-primary" onclick="loadKnowledgeStore()"><span>🔄</span> Refresh Knowledge Store</button>
+            </div>
+
+            <!-- IKS STATS SUMMARY RIBBON -->
+            <div class="card-grid grid-4">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">👥 Curated IAM Users</span></div>
+                    <div id="iksUserCount" style="font-size: 22px; font-weight: 800; color: var(--accent-blue); font-family: var(--font-mono);">7 Identities</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Tier-1 Admin, Tier-2 Finance, Tier-3 Standard</div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">💻 CMDB Enterprise Hosts</span></div>
+                    <div id="iksHostCount" style="font-size: 22px; font-weight: 800; color: var(--accent-green); font-family: var(--font-mono);">11 Assets</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Servers (Crit 6-9) & Workstations (Crit 2-4)</div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">🌐 Network Routing Edges</span></div>
+                    <div id="iksEdgeCount" style="font-size: 22px; font-weight: 800; color: var(--accent-yellow); font-family: var(--font-mono);">3 Zone Edges</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Protocols: SMB, Kerberos, LDAP</div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">🛡️ Active Security Groups</span></div>
+                    <div id="iksGroupCount" style="font-size: 22px; font-weight: 800; color: var(--accent-purple); font-family: var(--font-mono);">3 Mappings</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Privilege & Capability Boundaries</div>
+                </div>
+            </div>
+
+            <!-- 2-COLUMN DETAILED TABLES -->
+            <div class="grid-2">
+                <!-- IAM USERS TABLE -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">👥 IAM Identity Directory (Curated & Fallback Baseline)</span>
+                    </div>
+                    <div class="table-wrap" style="max-height: 340px; overflow-y: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Identity (User)</th>
+                                    <th>Department</th>
+                                    <th>Privilege Tier</th>
+                                    <th>Role</th>
+                                    <th>Auth Strength</th>
+                                    <th>Source</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iksUsersTableBody">
+                                <tr><td colspan="6" class="empty-placeholder">Loading identities...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- CMDB HOSTS TABLE -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">💻 CMDB Asset Inventory (Host Criticality & Zones)</span>
+                    </div>
+                    <div class="table-wrap" style="max-height: 340px; overflow-y: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Asset (Host ID)</th>
+                                    <th>Hostname / Alias</th>
+                                    <th>Asset Type</th>
+                                    <th>Criticality</th>
+                                    <th>Network Zone</th>
+                                    <th>Source</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iksHostsTableBody">
+                                <tr><td colspan="6" class="empty-placeholder">Loading assets...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NETWORK TOPOLOGY & GROUP MEMBERSHIPS -->
+            <div class="grid-2">
+                <!-- NETWORK EDGES -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🌐 SDN Inter-Zone Network Routing & Protocol Rules</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>From Network Zone</th>
+                                    <th>Direction</th>
+                                    <th>To Network Zone</th>
+                                    <th>Permitted Communication Protocols</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iksEdgesTableBody">
+                                <tr><td colspan="4" class="empty-placeholder">Loading network topology...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- GROUP MEMBERSHIPS -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🛡️ Active Directory Security Group Capabilities</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>User Account</th>
+                                    <th>Assigned Security Groups & Pivot Capabilities</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iksGroupsTableBody">
+                                <tr><td colspan="2" class="empty-placeholder">Loading security groups...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ACTIVE DATASET BADGE + DISCOVERED COUNTS -->
+            <div class="card" id="iksActiveDatasetCard" style="border-left: 4px solid var(--accent-purple); margin-top: 0;">
+                <div class="card-header">
+                    <span class="card-title">&#128225; Active Telemetry Dataset &amp; Discovered Entity Counts</span>
+                    <span id="iksActiveDatasetBadge" class="badge badge-purple">No session active</span>
+                </div>
+                <div style="display: flex; gap: 32px; flex-wrap: wrap; padding: 6px 0 4px 0;">
+                    <div><span style="color: var(--text-muted); font-size: 12px;">Auth Source</span><br><code id="iksActiveAuth" style="color: var(--accent-blue);">—</code></div>
+                    <div><span style="color: var(--text-muted); font-size: 12px;">Proc Source</span><br><code id="iksActiveProc" style="color: var(--accent-green);">—</code></div>
+                    <div><span style="color: var(--text-muted); font-size: 12px;">Flows Source</span><br><code id="iksActiveFlows" style="color: var(--accent-yellow);">—</code></div>
+                    <div><span style="color: var(--text-muted); font-size: 12px;">DNS Source</span><br><code id="iksActiveDns" style="color: var(--text-secondary);">—</code></div>
+                    <div style="margin-left: auto; display: flex; gap: 16px; align-items: center;">
+                        <div style="text-align:center;"><div id="iksDiscUserCount" style="font-size:18px; font-weight:800; color:var(--accent-blue); font-family:var(--font-mono);">0</div><div style="font-size:10px; color:var(--text-muted);">Disc. Users</div></div>
+                        <div style="text-align:center;"><div id="iksDiscHostCount" style="font-size:18px; font-weight:800; color:var(--accent-green); font-family:var(--font-mono);">0</div><div style="font-size:10px; color:var(--text-muted);">Disc. Hosts</div></div>
+                        <div style="text-align:center;"><div id="iksDiscConnCount" style="font-size:18px; font-weight:800; color:var(--accent-yellow); font-family:var(--font-mono);">0</div><div style="font-size:10px; color:var(--text-muted);">Disc. Conns</div></div>
+                        <div style="text-align:center;"><div id="iksDiscProcCount" style="font-size:18px; font-weight:800; color:var(--accent-purple); font-family:var(--font-mono);">0</div><div style="font-size:10px; color:var(--text-muted);">Disc. Procs</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DISCOVERED NETWORK CONNECTIONS (from telemetry) -->
+            <div class="card" id="iksDiscEdgesCard" style="display:none;">
+                <div class="card-header">
+                    <span class="card-title">&#128279; Discovered Network Connections (Live from Telemetry)</span>
+                    <span id="iksDiscEdgesBadge" class="badge badge-yellow">0 connections</span>
+                </div>
+                <div class="table-wrap" style="max-height: 300px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Source Host</th>
+                                <th>&#8594;</th>
+                                <th>Target Host</th>
+                                <th>Protocol</th>
+                            </tr>
+                        </thead>
+                        <tbody id="iksDiscEdgesTableBody">
+                            <tr><td colspan="4" class="empty-placeholder">No connections discovered yet — load a dataset first.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- DISCOVERED PROCESS EXECUTIONS (from proc telemetry) -->
+            <div class="card" id="iksDiscProcsCard" style="display:none;">
+                <div class="card-header">
+                    <span class="card-title">&#9881; Discovered Process Executions (from proc telemetry)</span>
+                    <span id="iksDiscProcsBadge" class="badge badge-purple">0 processes</span>
+                </div>
+                <div class="table-wrap" style="max-height: 300px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Host</th>
+                                <th>Process Name</th>
+                                <th>Action</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="iksDiscProcsTableBody">
+                            <tr><td colspan="5" class="empty-placeholder">No process executions discovered yet — load proc_sample.txt first.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE 6: CLOSED-LOOP & SUPPORTING COMPONENTS                  -->
+        <!-- ============================================================ -->
+        <section class="view-page" id="page-closedloop">
+
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>🔄</span> Closed-Loop Monitoring & Knowledge Store</div>
+                    <div class="page-desc">Real-time post-execution telemetry observation, containment validation, and dynamic behavioral state tracking in the enterprise CMDB / IAM store.</div>
+                </div>
+                <button class="btn btn-secondary" onclick="loadDynamicState()"><span>🔄</span> Refresh State</button>
+            </div>
+
+            <div class="card" style="border-left: 4px solid var(--accent-green);">
+                <div class="card-header">
+                    <span class="card-title">📡 Real-Time Environmental Health & Containment Feedback</span>
+                    <span id="clContainmentBadge" class="badge badge-green">Threat Contained</span>
+                </div>
+                <div id="clSummaryText" style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
+                    Real-time telemetry verification confirmed that threat progression halted post-mitigation.
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- HOSTS DYNAMIC STATE -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">💻 Hosts Operational Posture (Network Reachability)</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Host</th><th>Criticality</th><th>Zone</th><th>Operational Status</th></tr></thead>
+                            <tbody id="clHostsTableBody"><tr><td colspan="4" class="empty-placeholder">Loading host state...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- USERS DYNAMIC STATE -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">👤 User Identity Posture (IAM Credentials)</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>User ID</th><th>Department</th><th>Privilege Tier</th><th>Identity Status</th></tr></thead>
+                            <tbody id="clUsersTableBody"><tr><td colspan="4" class="empty-placeholder">Loading user state...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- TIMING BENCHMARK FOOTER (PAPER TABLE VI) -->
+    <footer>
+        <div>AgentSOC IEEE ICAIC 2026 Reference Implementation (Sub-Second Autonomous Closed-Loop)</div>
+        <div style="display: flex; gap: 14px;">
+            <span>Norm: <strong style="color: var(--accent-blue);" id="ftNorm">6ms</strong></span>
+            <span>Enrich: <strong style="color: var(--accent-blue);" id="ftEnrich">12ms</strong></span>
+            <span>NCE: <strong style="color: var(--accent-blue);" id="ftNce">480ms</strong></span>
+            <span>SSE: <strong style="color: var(--accent-blue);" id="ftSse">8ms</strong></span>
+            <span>RSEM: <strong style="color: var(--accent-blue);" id="ftRsem">&lt;1ms</strong></span>
+            <span>Playbook: <strong style="color: var(--accent-blue);" id="ftPb">&lt;2ms</strong></span>
+            <span>Total Cycle: <strong style="color: var(--accent-green);" id="ftTotal">~506ms</strong></span>
+        </div>
+    </footer>
+
+    <script>
+        // GLOBAL STATE
+        let allIncidents = [];
+        let activeIncident = null;
+        let activeCycleData = null;
+        let queueFilter = 'all';
+        let currentPage = 'workbench';
+        let lastExecutionId = null;
+        let realtimePoll = null;
+        let realtimeSeenIds = new Set();
+        let windowsLiveStarting = false;
+        let realtimeLastIncidentSignature = "";
+
+        // DOM ELEMENTS
+        const sourceInput = document.getElementById("sourceInput");
+        const timeSliceInput = document.getElementById("timeSliceInput");
+        const btnStart = document.getElementById("btnStart");
+        const btnLoadSlice = document.getElementById("btnLoadSlice");
+        const sessionPill = document.getElementById("sessionPill");
+        const loadingBanner = document.getElementById("loadingBanner");
+        const loadingMsg = document.getElementById("loadingMsg");
+        const liveAuthInput = document.getElementById("liveAuthInput");
+        const liveProcInput = document.getElementById("liveProcInput");
+        const liveFlowsInput = document.getElementById("liveFlowsInput");
+        const liveDnsInput = document.getElementById("liveDnsInput");
+        const liveSpeedInput = document.getElementById("liveSpeedInput");
+        const btnLiveStart = document.getElementById("btnLiveStart");
+        const btnLiveStop = document.getElementById("btnLiveStop");
+        const liveStatusText = document.getElementById("liveStatusText");
+        const liveRecommendation = document.getElementById("liveRecommendation");
+        const btnWindowsLive = document.getElementById("btnWindowsLive");
+        let liveMode = "idle";
+
+        let llmStatusTimer = null;
+        let llmStatusProbeDone = false;
+
+        function renderLLMStatus(status) {
+            const pill = document.getElementById("llmFloating");
+            const text = document.getElementById("llmFloatingText");
+            if (!pill || !text) return;
+            const state = String(status?.state || "disconnected").toLowerCase();
+            const provider = status?.provider || "groq";
+            const model = status?.model || "openai/gpt-oss-120b";
+            const detail = status?.detail || "";
+
+            pill.className = `llm-floating ${state === "connected" ? "connected" : (state === "rate_limited" ? "rate-limited" : (state === "fallback" ? "fallback" : "disconnected"))}`;
+            if (state === "connected") {
+                text.textContent = `LLM connected · ${provider} · ${model}`;
+            } else if (state === "rate_limited") {
+                text.textContent = `LLM rate_limited · ${provider} · ${model} (${detail ? detail.slice(0, 35) : '429 backoff'})`;
+            } else if (state === "fallback") {
+                text.textContent = `LLM fallback · ${provider} · ${model} (${detail ? detail.slice(0, 35) : 'offline reasoning'})`;
+            } else {
+                text.textContent = `LLM disconnected · ${provider}`;
+            }
+            pill.title = `${provider} / ${model} [${state}]: ${detail}`;
+        }
+
+        async function refreshLLMStatus(probe = false) {
+            try {
+                const res = await fetch(`/api/llm/status${probe ? "?probe=1" : ""}`, { cache: "no-store" });
+                const data = await res.json();
+                renderLLMStatus(data);
+            } catch (err) {
+                renderLLMStatus({state:"disconnected", provider:"xAI", model:"grok", detail:"AgentSOC could not reach the LLM status endpoint."});
+            }
+        }
+
+        async function startLLMStatusMonitor() {
+            await refreshLLMStatus(true);
+            if (llmStatusTimer) clearInterval(llmStatusTimer);
+            llmStatusTimer = setInterval(() => refreshLLMStatus(false), 5000);
+        }
+
+        const kpiEvents = document.getElementById("kpiEvents");
+        const kpiEios = document.getElementById("kpiEios");
+        const kpiHigh = document.getElementById("kpiHigh");
+        const kpiIsolations = document.getElementById("kpiIsolations");
+        const kpiRevocations = document.getElementById("kpiRevocations");
+        const kpiActiveIncident = document.getElementById("kpiActiveIncident");
+
+        const incidentQueueList = document.getElementById("incidentQueueList");
+        const queueSearchInput = document.getElementById("queueSearchInput");
+        const workbenchDossier = document.getElementById("workbenchDossier");
+
+        // PAGE NAVIGATION SWITCHER
+        function switchPage(pageId) {
+            currentPage = pageId;
+            document.querySelectorAll(".nav-link").forEach(btn => {
+                const isTarget = btn.getAttribute("onclick").includes(pageId);
+                btn.classList.toggle("active", isTarget);
+            });
+            document.querySelectorAll(".view-page").forEach(page => {
+                page.classList.toggle("active", page.id === `page-${pageId}`);
+            });
+
+            if (pageId === 'closedloop') {
+                loadDynamicState();
+            }
+            if (pageId === 'iks') {
+                loadKnowledgeStore();
+            }
+        }
+
+        function setSource(val) {
+            sourceInput.value = val;
+        }
+
+        function showLoading(msg) {
+            loadingMsg.textContent = msg;
+            loadingBanner.classList.add("active");
+        }
+        function hideLoading() {
+            loadingBanner.classList.remove("active");
+        }
+
+        // REAL-TIME STREAMING
+        async function startRealtimeStream() {
+            const payload = {
+                mode: "replay",
+                speed: parseFloat(liveSpeedInput.value) || 20,
+                auth_source: liveAuthInput.value.trim(),
+                proc_source: liveProcInput.value.trim(),
+                flows_source: liveFlowsInput.value.trim(),
+                dns_source: liveDnsInput.value.trim()
+            };
+            if (!payload.auth_source && !payload.proc_source && !payload.flows_source && !payload.dns_source) {
+                alert("Provide at least one local telemetry file.");
+                return;
+            }
+            try {
+                const res = await fetch("/api/live/start", {
+                    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Unable to start real-time stream");
+                liveMode = "replay";
+                btnLiveStart.disabled = true;
+                btnWindowsLive.disabled = true;
+                btnLiveStop.disabled = false;
+                liveStatusText.textContent = "🟢 Live";
+                liveStatusText.className = "badge badge-green";
+                realtimeSeenIds = new Set();
+                if (realtimePoll) clearInterval(realtimePoll);
+                realtimePoll = setInterval(pollRealtimeStream, 500);
+                pollRealtimeStream();
+            } catch (err) {
+                alert("Real-Time Stream Error: " + err.message);
+            }
+        }
+
+        async function startWindowsLiveStream() {
+            if (windowsLiveStarting) return;
+            if (realtimePoll) { clearInterval(realtimePoll); realtimePoll = null; }
+            windowsLiveStarting = true;
+            btnWindowsLive.disabled = true;
+            btnLiveStart.disabled = true;
+            btnLiveStop.disabled = false;
+            liveMode = "windows";
+            liveStatusText.textContent = "Starting Windows Live…";
+            liveStatusText.className = "badge badge-yellow";
+            liveRecommendation.textContent = "Recommendation: waiting for telemetry · NO ACTION EXECUTED";
+            allIncidents = [];
+            activeIncident = null;
+            activeCycleData = null;
+            realtimeSeenIds = new Set();
+            realtimeLastIncidentSignature = "";
+            renderIncidentQueue();
+            workbenchDossier.innerHTML = `<div class="empty-placeholder">Waiting for genuine Windows Security events…</div>`;
+            document.getElementById("reasoningTopRecommendation").textContent = "WAITING_FOR_TELEMETRY";
+            try {
+                const res = await fetch("/api/live/start", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({mode: "windows", channel: "Security"})
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Unable to start Windows Event Log stream");
+                btnLiveStart.disabled = true;
+                btnWindowsLive.disabled = true;
+                btnLiveStop.disabled = false;
+                liveStatusText.textContent = "🟢 Windows Live · 0 events";
+                liveStatusText.className = "badge badge-green";
+                liveRecommendation.textContent = "Recommendation: waiting for telemetry · NO ACTION EXECUTED";
+                if (realtimePoll) clearInterval(realtimePoll);
+                realtimePoll = setInterval(pollRealtimeStream, 750);
+                await pollRealtimeStream();
+            } catch (err) {
+                liveMode = "idle";
+                liveStatusText.textContent = "Windows Live Error";
+                liveStatusText.className = "badge badge-red";
+                liveRecommendation.textContent = "Windows Live Error: " + err.message;
+                btnLiveStart.disabled = false;
+                btnWindowsLive.disabled = false;
+                btnLiveStop.disabled = true;
+                alert("Windows Live Error: " + err.message);
+            } finally {
+                windowsLiveStarting = false;
+            }
+        }
+
+        async function stopRealtimeStream() {
+            try { await fetch("/api/live/stop", {method:"POST"}); } catch (e) {}
+            if (realtimePoll) { clearInterval(realtimePoll); realtimePoll = null; }
+            btnLiveStart.disabled = false;
+            btnWindowsLive.disabled = false;
+            btnLiveStop.disabled = true;
+            liveStatusText.textContent = "Stream Stopped";
+            liveRecommendation.textContent = "Recommendation: —";
+            liveStatusText.className = "badge badge-yellow";
+        }
+
+        function renderLiveTelemetry(data, recommendations, headlineRec) {
+            const events = data.latest_events || [];
+            const recs = recommendations || [];
+            const latestRec = recs.length ? recs[recs.length - 1] : null;
+            const current = events.length ? events[events.length - 1] : null;
+            const currentBox = document.getElementById("liveCurrentEvent");
+            const timeline = document.getElementById("liveEventTimeline");
+            if (!current) {
+                currentBox.innerHTML = "Waiting for genuine live telemetry…";
+                timeline.innerHTML = '<tr><td colspan="8" class="empty-placeholder">No live events yet.</td></tr>';
+                return;
+            }
+            const activeTopRec = (headlineRec && headlineRec.severity && headlineRec.severity !== "LOW") ? headlineRec : latestRec;
+            const currentRec = current.recommended_action || activeTopRec?.recommendation || "WAITING_FOR_TELEMETRY";
+            const severity = current.severity || activeTopRec?.severity || "LOW";
+            const reason = current.recommendation_reason || activeTopRec?.recommendation_reason || "Awaiting correlated context.";
+            const isHigh = String(severity).toUpperCase() === 'HIGH' || String(severity).toUpperCase() === 'CRITICAL';
+            const recColor = isHigh ? 'var(--accent-red)' : (String(severity).toUpperCase() === 'MEDIUM' ? 'var(--accent-yellow)' : 'var(--accent-green)');
+            currentBox.innerHTML = `
+                <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+                    <div><span style="color:var(--text-muted);font-size:11px;">CURRENT EVENT</span><br><strong>${escapeHtml(current.event_type || 'Windows Security Event')}</strong></div>
+                    <div><span style="color:var(--text-muted);font-size:11px;">NATIVE EVENT ID</span><br><strong>${escapeHtml(current.event_id ?? '—')}</strong></div>
+                    <div><span style="color:var(--text-muted);font-size:11px;">SEVERITY</span><br><strong>${escapeHtml(severity)}</strong></div>
+                    <div><span style="color:var(--text-muted);font-size:11px;">RECOMMENDATION</span><br><strong style="color:${recColor};">${escapeHtml(currentRec)}</strong></div>
+                </div>
+                <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);"><strong>Reason:</strong> ${escapeHtml(reason)}</div>
+                <div style="margin-top:5px;font-size:11px;color:var(--accent-blue);">Execution: SIMULATION ONLY · No endpoint action is performed.</div>`;
+            timeline.innerHTML = events.slice(-20).reverse().map(ev => {
+                const ch = ev.channel || ev.details?.channel || (ev.telemetry_source && ev.telemetry_source.includes("POWERSHELL") ? "PowerShell" : (ev.telemetry_source && ev.telemetry_source.includes("APPLICATION") ? "Application" : (ev.telemetry_source && ev.telemetry_source.includes("SYSTEM") ? "System" : "Security")));
+                const failReason = ev.details?.failure_reason ? `<div style="font-size:10px;color:var(--accent-red);">${escapeHtml(ev.details.failure_reason)}</div>` : "";
+                return `
+                <tr>
+                    <td style="font-family:var(--font-mono);">${escapeHtml(ev.timestamp || ev.time_raw || '—')}</td>
+                    <td><strong>${escapeHtml(ev.event_id ?? '—')}</strong></td>
+                    <td><span class="badge badge-blue">${escapeHtml(ch)}</span></td>
+                    <td>${escapeHtml(ev.event_type || 'Windows Event')}</td>
+                    <td>${escapeHtml(ev.user || '—')}</td>
+                    <td>${escapeHtml(ev.target || ev.source || '—')}</td>
+                    <td><span class="badge ${String(ev.outcome).toLowerCase() === 'success' ? 'badge-green' : (String(ev.outcome).toLowerCase() === 'failure' ? 'badge-red' : 'badge-yellow')}">${escapeHtml(ev.outcome || 'observed')}</span>${failReason}</td>
+                    <td><strong>${escapeHtml(ev.recommended_action || currentRec)}</strong></td>
+                </tr>`;
+            }).join("");
+        }
+
+        async function pollRealtimeStream() {
+            try {
+                const res = await fetch("/api/live/status");
+                const data = await res.json();
+                const state = data.status || "idle";
+                liveStatusText.textContent = state === "running" ? `🟢 Live · ${data.events_processed || 0} events` : (state === "error" ? `Stream error` : `Stream ${state}`);
+                liveStatusText.className = state === "running" ? "badge badge-green" : (state === "error" ? "badge badge-red" : "badge badge-yellow");
+                if (state === "error" && data.error) {
+                    liveRecommendation.textContent = `Windows Live Error: ${data.error}`;
+                }
+                kpiEvents.textContent = data.events_processed || 0;
+                const eios = data.latest_eios || [];
+                kpiEios.textContent = eios.length;
+                try {
+                    const rr = await fetch("/api/live/recommendations");
+                    const rd = await rr.json();
+                    const allRecs = rd.recommendations || [];
+                    const sevWeights = { "CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1 };
+                    const nowEpoch = Date.now() / 1000.0;
+                    const activeRecs = allRecs.filter(r => {
+                        if (!r.timestamp) return true;
+                        const t = typeof r.timestamp === "number" ? r.timestamp : Date.parse(r.timestamp) / 1000.0;
+                        if (isNaN(t)) return true;
+                        return (nowEpoch - t) <= 300;
+                    });
+                    const candidates = activeRecs.length ? activeRecs : allRecs;
+                    let headlineRec = null;
+                    let maxSev = -1;
+                    let maxIdx = -1;
+                    candidates.forEach((r, idx) => {
+                        const sev = sevWeights[String(r.severity || "LOW").toUpperCase()] || 1;
+                        if (sev > maxSev || (sev === maxSev && idx >= maxIdx)) {
+                            maxSev = sev;
+                            maxIdx = idx;
+                            headlineRec = r;
+                        }
+                    });
+                    if (headlineRec?.recommendation) {
+                        liveRecommendation.textContent = `Recommendation: ${headlineRec.recommendation} · NO ACTION EXECUTED`;
+                    } else if (state === "running" && !data.error) {
+                        liveRecommendation.textContent = "Recommendation: waiting for telemetry · NO ACTION EXECUTED";
+                    }
+                    renderLiveTelemetry(data, allRecs, headlineRec);
+                } catch (_) {}
+                const suspicious = eios.filter(e => (e.risk_indicators?.confidence_of_flags || 0) >= 0.45);
+                kpiHigh.textContent = suspicious.length;
+                allIncidents = eios;
+                renderIncidentQueue();
+                if (eios.length) {
+                    const highRiskIncident = eios.slice().reverse().find(e => (e.risk_indicators?.confidence_of_flags || 0) >= 0.45 || e.risk_indicators?.brute_force_pattern);
+                    const targetIncident = (selectedIncidentId && eios.some(e => e.incident_id === selectedIncidentId && ((e.risk_indicators?.confidence_of_flags || 0) >= 0.45 || e.risk_indicators?.brute_force_pattern)))
+                        ? eios.find(e => e.incident_id === selectedIncidentId)
+                        : (highRiskIncident || eios[eios.length - 1]);
+                    const newest = targetIncident;
+                    const signature = newest ? `${newest.incident_id}:${newest.event_statistics?.total_raw_events_clustered || 0}:${newest.event_core?.event_time_raw || ''}` : "";
+                    if (newest && signature !== realtimeLastIncidentSignature) {
+                        realtimeLastIncidentSignature = signature;
+                        realtimeSeenIds.add(newest.incident_id);
+                        selectIncident(newest.incident_id);
+                    }
+                }
+                if (["completed","stopped","error"].includes(state)) {
+                    btnLiveStart.disabled = false;
+                    btnWindowsLive.disabled = false;
+                    btnLiveStop.disabled = true;
+                    if (realtimePoll) { clearInterval(realtimePoll); realtimePoll = null; }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // START PIPELINE
+        async function startPipeline() {
+            const src = sourceInput.value.trim();
+            const sliceVal = parseInt(timeSliceInput.value) || 500;
+            if (!src) {
+                alert("Please provide a telemetry file or LANL URL.");
+                return;
+            }
+
+            btnStart.disabled = true;
+            showLoading(src.startsWith("http") ? `Streaming & decompressing remote LANL dataset (${src})... Please wait.` : `Initializing session from ${src}...`);
+
+            try {
+                const res = await fetch("/api/start", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        auth_source: src,
+                        time_slice: sliceVal,
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Failed to start session");
+
+                sessionPill.textContent = "🟢 Running";
+                sessionPill.className = "badge badge-green";
+
+                await loadNextSlice();
+            } catch (err) {
+                alert("Pipeline Error: " + err.message);
+                sessionPill.textContent = "Error";
+                sessionPill.className = "badge badge-red";
+            } finally {
+                btnStart.disabled = false;
+                hideLoading();
+            }
+        }
+
+        // INGEST NEXT SLICE
+        async function loadNextSlice() {
+            btnLoadSlice.disabled = true;
+            showLoading("Ingesting and processing telemetry slice through Perception Layer...");
+
+            try {
+                const res = await fetch("/api/load_slice", { method: "POST" });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Failed to load slice");
+
+                // Update KPIs
+                kpiEvents.textContent = data.total_events || (data.counts && data.counts.total_events) || 0;
+                kpiEios.textContent = data.total_eios || (data.counts && data.counts.total_eios) || 0;
+
+                allIncidents = data.all_eios || data.recent_eios || [];
+                renderIncidentQueue();
+                loadDynamicState();
+
+                if (allIncidents.length > 0) {
+                    selectIncident(allIncidents[0].incident_id);
+                }
+            } catch (err) {
+                alert("Slice Loading Error: " + err.message);
+            } finally {
+                btnLoadSlice.disabled = false;
+                hideLoading();
+            }
+        }
+
+        // RESET
+        async function resetSession() {
+            try {
+                if (realtimePoll) { clearInterval(realtimePoll); realtimePoll = null; }
+                windowsLiveStarting = false;
+                await fetch("/api/live/stop", {method:"POST"}).catch(()=>{});
+                btnLiveStart.disabled = false;
+                btnWindowsLive.disabled = false;
+                btnLiveStop.disabled = true;
+                liveRecommendation.textContent = "Recommendation: —";
+                await fetch("/api/reset", { method: "POST" });
+                allIncidents = [];
+                activeIncident = null;
+                activeCycleData = null;
+                kpiEvents.textContent = "0";
+                kpiEios.textContent = "0";
+                kpiHigh.textContent = "0";
+                kpiIsolations.textContent = "0";
+                kpiRevocations.textContent = "0";
+                kpiActiveIncident.textContent = "None";
+                sessionPill.textContent = "Reset";
+                sessionPill.className = "badge badge-yellow";
+                incidentQueueList.innerHTML = `<div class="empty-placeholder">System Reset. Enter source and click Start.</div>`;
+                workbenchDossier.innerHTML = `<div class="empty-placeholder">No Incident Selected</div>`;
+                realtimeLastIncidentSignature = "";
+                document.getElementById("liveCurrentEvent").innerHTML = "Waiting for genuine live telemetry…";
+                document.getElementById("liveEventTimeline").innerHTML = '<tr><td colspan="7" class="empty-placeholder">No live events yet.</td></tr>';
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // LOAD POC DEMO DIRECTLY
+        function runPOCDemo() {
+            selectIncident("INC-POC-001");
+        }
+
+        // QUEUE FILTERING
+        function setQueueFilter(f) {
+            queueFilter = f;
+            document.querySelectorAll(".queue-pane .preset-btn").forEach(b => b.classList.remove("active"));
+            const target = document.getElementById(`flt${f.charAt(0).toUpperCase() + f.slice(1)}`);
+            if (target) target.classList.add("active");
+            renderIncidentQueue();
+        }
+
+        function renderIncidentQueue() {
+            const query = (queueSearchInput.value || "").toLowerCase().trim();
+            let filtered = allIncidents.filter(inc => {
+                const text = `${inc.incident_id} ${inc.actor?.id || ''} ${inc.source_entity?.host_or_ip || ''} ${inc.target_entity?.host_or_ip || ''}`.toLowerCase();
+                if (query && !text.includes(query)) return false;
+
+                const isBrute = inc.risk_indicators?.brute_force_pattern;
+                const isCross = inc.risk_indicators?.cross_tier_access;
+                const isHigh = isBrute || isCross || (inc.risk_indicators?.confidence_of_flags || 0) > 0.7;
+
+                if (queueFilter === "high") return isHigh;
+                if (queueFilter === "brute") return isBrute;
+                if (queueFilter === "cross") return isCross;
+                return true;
+            });
+
+            kpiHigh.textContent = allIncidents.filter(i => i.risk_indicators?.brute_force_pattern || i.risk_indicators?.cross_tier_access).length;
+
+            if (filtered.length === 0) {
+                incidentQueueList.innerHTML = `<div class="empty-placeholder">No matching incidents in current slice.</div>`;
+                return;
+            }
+
+            incidentQueueList.innerHTML = filtered.map(inc => {
+                const isActive = activeIncident && activeIncident.incident_id === inc.incident_id;
+                const isBrute = inc.risk_indicators?.brute_force_pattern;
+                const isCross = inc.risk_indicators?.cross_tier_access;
+                const totalEvents = inc.event_statistics?.total_raw_events_clustered || 1;
+
+                return `
+                    <div class="queue-card ${isActive ? 'active' : ''}" onclick="selectIncident('${inc.incident_id}')">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <span style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-blue);">${escapeHtml(inc.incident_id)}</span>
+                            <span style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">${totalEvents} event${totalEvents > 1 ? 's' : ''}</span>
+                        </div>
+                        <div style="font-size: 12px; font-weight: 600; color: var(--text-main); margin-bottom: 6px;">
+                            ${escapeHtml(inc.actor?.id || 'unknown')} ➔ ${escapeHtml(inc.target_entity?.host_or_ip || 'unknown')}
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                            ${isBrute ? '<span class="badge badge-red">Brute-Force</span>' : ''}
+                            ${isCross ? '<span class="badge badge-yellow">Cross-Tier</span>' : ''}
+                            <span class="badge badge-blue">Tier ${inc.actor?.privilege_tier || 3}</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        // SELECT AND DEEP-DIVE INCIDENT
+        async function selectIncident(incidentId) {
+            kpiActiveIncident.textContent = incidentId;
+            activeIncident = allIncidents.find(i => i.incident_id === incidentId);
+
+            renderIncidentQueue();
+            workbenchDossier.innerHTML = `<div class="empty-placeholder">🧠 Executing Sense-Reason-Act for ${escapeHtml(incidentId)}...</div>`;
+
+            try {
+                let cycle;
+                if (liveMode === "windows") {
+                    const res = await fetch(`/api/live/reason/${encodeURIComponent(incidentId)}`);
+                    const liveReason = await res.json();
+                    if (!res.ok) throw new Error(liveReason.error || "Failed to load live reasoning");
+                    cycle = {
+                        live: true,
+                        reasoning: liveReason,
+                        reasoning_summary: {
+                            hypotheses_count: (liveReason.hypotheses || []).length,
+                            feasible_count: (liveReason.structural_validation || []).filter(v => v.feasible === "feasible" || v.feasible === "conditional").length,
+                            top_recommendation: liveReason.recommendation,
+                            narrative: liveReason.narrative || {}
+                        },
+                        playbook: {steps: [], total_steps: 0},
+                        guardrails: {authorization_status: "RECOMMENDATION_ONLY", decision_rationale: "Windows Live mode never executes the recommended action."},
+                        execution: {status: "NOT_EXECUTED"},
+                        closed_loop: {summary: "Recommendation only — no response action executed."},
+                        timing_ms: liveReason.timing_ms || {}
+                    };
+                } else {
+                    const res = await fetch(`/api/cycle/${encodeURIComponent(incidentId)}`);
+                    cycle = await res.json();
+                    if (!res.ok) throw new Error(cycle.error || "Failed to load cycle data");
+                }
+
+                activeCycleData = cycle;
+                if (!activeIncident) {
+                    activeIncident = {
+                        incident_id: incidentId,
+                        actor: cycle.perception_summary?.actor,
+                        source_entity: cycle.perception_summary?.source,
+                        target_entity: cycle.perception_summary?.target,
+                        context: { deviation_flags: cycle.perception_summary?.deviation_flags },
+                        risk_indicators: cycle.perception_summary?.risk_indicators,
+                    };
+                }
+
+                // Populate all views
+                renderWorkbenchDossier(activeIncident, cycle);
+                renderPerceptionPage(activeIncident, cycle);
+                renderReasoningPage(activeIncident, cycle);
+                renderActionPage(activeIncident, cycle);
+                renderClosedLoopPage(activeIncident, cycle);
+            } catch (err) {
+                workbenchDossier.innerHTML = `<div class="empty-placeholder" style="color: var(--accent-red);">Error: ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        // RENDER WORKBENCH DOSSIER
+        function renderWorkbenchDossier(eio, cycle) {
+            const pb = cycle.playbook || {};
+            const gr = cycle.guardrails || {};
+            const reason = cycle.reasoning_summary || {};
+            const narrative = reason.narrative || {};
+            const timing = cycle.timing_ms || {};
+
+            // Update footer timings
+            if (timing.total_ms) document.getElementById("ftTotal").textContent = `${timing.total_ms}ms`;
+            if (timing.nce_ms) document.getElementById("ftNce").textContent = `${timing.nce_ms}ms`;
+            if (timing.sse_ms) document.getElementById("ftSse").textContent = `${timing.sse_ms}ms`;
+            if (timing.rsem_ms) document.getElementById("ftRsem").textContent = `${timing.rsem_ms}ms`;
+            if (timing.playbook_ms) document.getElementById("ftPb").textContent = `${timing.playbook_ms}ms`;
+
+            workbenchDossier.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 12px;">
+                    <div>
+                        <div style="font-family: var(--font-heading); font-size: 22px; font-weight: 800; color: var(--text-main);">
+                            ${escapeHtml(eio.incident_id)} Dossier
+                        </div>
+                        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;">
+                            ${escapeHtml(eio.actor?.id || 'Unknown')} ➔ ${escapeHtml(eio.target_entity?.host_or_ip || 'Unknown')}
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 6px;">
+                        <button class="btn btn-secondary" onclick="switchPage('perception')">Inspect Perception ➔</button>
+                        <button class="btn btn-secondary" onclick="switchPage('reasoning')">Inspect Reasoning ➔</button>
+                        <button class="btn btn-primary" onclick="switchPage('action')">View Playbook ➔</button>
+                    </div>
+                </div>
+
+                <div class="grid-3">
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">👤 Actor Profile</span></div>
+                        <div class="data-row"><span class="data-label">Identity ID</span><span class="data-val">${escapeHtml(eio.actor?.id || '-')}</span></div>
+                        <div class="data-row"><span class="data-label">Privilege Tier</span><span class="data-val">Tier ${eio.actor?.privilege_tier || 3}</span></div>
+                        <div class="data-row"><span class="data-label">Department</span><span class="data-val">${escapeHtml(eio.actor?.department || 'Finance')}</span></div>
+                        <div class="data-row"><span class="data-label">Auth Strength</span><span class="data-val">${escapeHtml(eio.actor?.auth_strength || 'password_only')}</span></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">💻 Source Host</span></div>
+                        <div class="data-row"><span class="data-label">Host / IP</span><span class="data-val">${escapeHtml(eio.source_entity?.host_or_ip || '-')}</span></div>
+                        <div class="data-row"><span class="data-label">Asset Type</span><span class="data-val">${escapeHtml(eio.source_entity?.asset_type || 'workstation')}</span></div>
+                        <div class="data-row"><span class="data-label">Criticality</span><span class="data-val">${eio.source_entity?.criticality || 3}/10</span></div>
+                        <div class="data-row"><span class="data-label">Network Zone</span><span class="data-val">${escapeHtml(eio.source_entity?.network_zone || 'corp-lan')}</span></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">🎯 Target Asset</span></div>
+                        <div class="data-row"><span class="data-label">Host / IP</span><span class="data-val">${escapeHtml(eio.target_entity?.host_or_ip || '-')}</span></div>
+                        <div class="data-row"><span class="data-label">Asset Type</span><span class="data-val">${escapeHtml(eio.target_entity?.asset_type || 'server')}</span></div>
+                        <div class="data-row"><span class="data-label">Criticality</span><span class="data-val" style="color: var(--accent-red);">${eio.target_entity?.criticality || 9}/10</span></div>
+                        <div class="data-row"><span class="data-label">Protocol</span><span class="data-val">${escapeHtml(eio.target_entity?.protocol || 'Kerberos')}</span></div>
+                    </div>
+                </div>
+
+                <div class="card" style="border-left: 4px solid var(--accent-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Optimal Mitigation Action (RSEM Equation 1)</span>
+                            <div style="font-size: 18px; font-weight: 800; color: var(--accent-green); font-family: var(--font-mono); margin-top: 4px;">
+                                ${escapeHtml(reason.top_recommendation || 'ISOLATE_HOST on ws-fin-27')}
+                            </div>
+                        </div>
+                        <span class="badge badge-green">${escapeHtml(gr.authorization_status || 'AUTONOMOUS_APPROVED')}</span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><span class="card-title">📋 Synthesized Defensive Playbook (${pb.total_steps || 0} Steps)</span></div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        ${(pb.steps || []).map(s => `
+                            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); padding: 8px 12px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <strong>Step ${s.step_number}: ${escapeHtml(s.action)}</strong> ➔ <code>${escapeHtml(s.target)}</code>
+                                    <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${escapeHtml(s.description)}</div>
+                                </div>
+                                <span class="badge badge-purple">Rollback: ${escapeHtml(s.rollback_action)}</span>
+                            </div>
+                        `).join("")}
+                    </div>
+                </div>
+            `;
+        }
+
+        // RENDER PAGE 2: PERCEPTION
+        function renderPerceptionPage(eio, cycle) {
+            document.getElementById("perceptionActiveBadge").innerHTML = `<span class="badge badge-blue">Incident: ${escapeHtml(eio.incident_id)}</span>`;
+
+            document.getElementById("perceptionEntityDetails").innerHTML = `
+                <div class="data-row"><span class="data-label">Identity ID</span><span class="data-val">${escapeHtml(eio.actor?.id || '-')}</span></div>
+                <div class="data-row"><span class="data-label">Privilege Tier</span><span class="data-val">Tier ${eio.actor?.privilege_tier || 3}</span></div>
+                <div class="data-row"><span class="data-label">Department</span><span class="data-val">${escapeHtml(eio.actor?.department || 'Finance')}</span></div>
+                <div class="data-row"><span class="data-label">Authentication Strength</span><span class="data-val">${escapeHtml(eio.actor?.auth_strength || 'password_only')}</span></div>
+                <div class="data-row"><span class="data-label">Target Asset Criticality</span><span class="data-val">${eio.target_entity?.criticality || 9}/10</span></div>
+                <div class="data-row"><span class="data-label">Target Network Zone</span><span class="data-val">${escapeHtml(eio.target_entity?.network_zone || 'prod-core')}</span></div>
+            `;
+
+            const flags = eio.context?.deviation_flags || [];
+            document.getElementById("perceptionFlagsDetails").innerHTML = `
+                <div class="data-row"><span class="data-label">Historical Baseline</span><span class="data-val">${escapeHtml(eio.context?.historical_baseline || '0 prior accesses observed')}</span></div>
+                <div class="data-row"><span class="data-label">MITRE Technique Hint</span><span class="data-val" style="color: var(--accent-purple);">${escapeHtml(eio.context?.attack_technique_hint || 'T1110')}</span></div>
+                <div style="margin-top: 8px;">
+                    <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">Active Deviation Flags:</div>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        ${flags.map(f => `<div style="font-size: 12px; color: var(--accent-yellow); font-family: var(--font-mono);">➔ ${escapeHtml(f)}</div>`).join("")}
+                    </div>
+                </div>
+            `;
+
+            // Clustered raw events table
+            const rawEvents = eio.source_events || [];
+            document.getElementById("perceptionClusterCount").textContent = `${rawEvents.length} events clustered`;
+            if (rawEvents.length > 0) {
+                document.getElementById("perceptionEventsBody").innerHTML = rawEvents.map((ev, idx) => `
+                    <tr>
+                        <td style="color: var(--text-muted);">${idx + 1}</td>
+                        <td style="font-family: var(--font-mono);">${escapeHtml(ev.event_id_native ?? '—')}</td>
+                        <td style="font-family: var(--font-mono);">${escapeHtml(ev.event_time || ev.time || '12345')}</td>
+                        <td>${escapeHtml(eio.actor?.id || '-')}</td>
+                        <td>${escapeHtml(eio.source_entity?.host_or_ip || '-')}</td>
+                        <td>${escapeHtml(eio.target_entity?.host_or_ip || '-')}</td>
+                        <td>${escapeHtml(eio.target_entity?.protocol || 'Kerberos')}</td>
+                        <td>${escapeHtml(ev.event_type || 'Windows Event')}</td>
+                        <td><span class="badge ${ev.result?.toLowerCase() === 'success' ? 'badge-green' : 'badge-red'}">${escapeHtml(ev.result || 'Unknown')}</span></td>
+                    </tr>
+                `).join("");
+            } else {
+                document.getElementById("perceptionEventsBody").innerHTML = `<tr><td colspan="9" class="empty-placeholder">Single event cluster.</td></tr>`;
+            }
+        }
+
+        // RENDER PAGE 3: REASONING
+        async function renderReasoningPage(eio, cycle) {
+            // Windows Live mode already has recommendation-only reasoning from the live endpoint.
+            try {
+                let reasonData;
+                if (cycle.live) {
+                    reasonData = cycle.reasoning;
+                } else {
+                    const res = await fetch(`/api/reason/${encodeURIComponent(eio.incident_id)}`);
+                    reasonData = await res.json();
+                    if (!res.ok) throw new Error(reasonData.error);
+                }
+
+                document.getElementById("reasoningTopRecommendation").textContent = reasonData.recommendation || "WAITING_FOR_TELEMETRY";
+                document.getElementById("reasoningWhat").innerHTML = renderMarkdown(reasonData.narrative?.what_happened || "Authentication observed across trust boundaries.");
+                document.getElementById("reasoningWhy").innerHTML = renderMarkdown(reasonData.narrative?.why_suspicious_or_benign || "High-frequency failures followed by lateral movement.");
+
+                // NCE Hypotheses
+                document.getElementById("reasoningHypothesesList").innerHTML = (reasonData.hypotheses || []).map(h => `
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); padding: 10px; border-radius: var(--radius-sm); border-left: 3px solid ${h.fallback_used ? 'var(--accent-yellow)' : 'var(--accent-purple)'};">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>[${escapeHtml(h.id)}] ${escapeHtml(h.description)}</strong>
+                            <span class="badge ${h.fallback_used ? 'badge-yellow' : 'badge-purple'}">${Math.round(h.confidence * 100)}% Conf</span>
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Evidence: ${escapeHtml(h.evidence)}</div>
+                        ${h.mitre_techniques ? `<div style="margin-top: 4px;"><span class="badge badge-blue">MITRE: ${escapeHtml(h.mitre_techniques.join(", "))}</span></div>` : ''}
+                    </div>
+                `).join("");
+
+                // SSE Structural Feasibility
+                document.getElementById("reasoningSseList").innerHTML = (reasonData.structural_validation || []).map(val => `
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); padding: 10px; border-radius: var(--radius-sm); border-left: 3px solid ${val.feasible === 'feasible' ? 'var(--accent-green)' : (val.feasible === 'conditional' ? 'var(--accent-yellow)' : 'var(--accent-red)')};">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>Hypothesis ${escapeHtml(val.hypothesis_id)} Feasibility</strong>
+                            <span class="badge ${val.feasible === 'feasible' ? 'badge-green' : (val.feasible === 'conditional' ? 'badge-yellow' : 'badge-red')}">${escapeHtml(val.feasible)}</span>
+                        </div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Rationale: ${escapeHtml(val.reason)}</div>
+                    </div>
+                `).join("");
+
+                // RSEM Table Body
+                document.getElementById("reasoningRsemTableBody").innerHTML = (reasonData.ranked_actions || []).map((act, idx) => `
+                    <tr style="${idx === 0 ? 'background: rgba(56, 189, 248, 0.08); font-weight: 600;' : ''}">
+                        <td style="color: var(--text-muted);">${idx + 1}</td>
+                        <td><strong>${escapeHtml(act.action)}</strong></td>
+                        <td><code>${escapeHtml(act.target)}</code></td>
+                        <td>${Math.round(act.containment * 100)}%</td>
+                        <td>${Math.round(act.business_impact * 100)}%</td>
+                        <td style="font-family: var(--font-mono); color: var(--accent-yellow);">${escapeHtml(act.calculation_detail || `0.70 × ${act.containment} - 0.30 × ${act.business_impact}`)}</td>
+                        <td style="font-family: var(--font-mono); font-weight: 700; color: ${idx === 0 ? 'var(--accent-green)' : 'var(--text-main)'};">${Number(act.composite_score).toFixed(3)}</td>
+                    </tr>
+                `).join("");
+            } catch (err) {
+                console.error("Reasoning view error:", err);
+            }
+        }
+
+        function reRunReasoning() {
+            if (activeIncident) selectIncident(activeIncident.incident_id);
+        }
+
+        // RENDER PAGE 4: ACTION & PLAYBOOKS
+        function renderActionPage(eio, cycle) {
+            if (cycle.live) {
+                document.getElementById("pbIdBadge").textContent = "RECOMMENDATION-ONLY";
+                document.getElementById("pbIntent").textContent = cycle.reasoning?.recommendation || "WAITING_FOR_TELEMETRY";
+                document.getElementById("pbContainment").textContent = "—";
+                document.getElementById("pbDisruption").textContent = "—";
+                document.getElementById("pbStepsCount").textContent = "0 steps";
+                document.getElementById("grAuthStatus").textContent = "RECOMMENDATION_ONLY";
+                document.getElementById("grAuthStatus").className = "badge badge-blue";
+                document.getElementById("grRationale").textContent = "Windows Live mode displays the RSEM recommendation only. No action is executed.";
+                document.getElementById("grChecksList").innerHTML = '<div style="font-size:12px;color:var(--text-secondary);">Execution disabled for this live mode.</div>';
+                document.getElementById("actionStepsList").innerHTML = `<div class="empty-placeholder">Recommended action: <strong>${escapeHtml(cycle.reasoning?.recommendation || "WAITING_FOR_TELEMETRY")}</strong><br>No action has been executed.</div>`;
+                return;
+            }
+            const pb = cycle.playbook || {};
+            const gr = cycle.guardrails || {};
+            const ex = cycle.execution || {};
+
+            lastExecutionId = ex.execution_id;
+
+            document.getElementById("pbIdBadge").textContent = pb.playbook_id || "PB-INC-0001";
+            document.getElementById("pbIntent").textContent = pb.primary_intent || "Adaptive Defense Workflow";
+            document.getElementById("pbContainment").textContent = `${Math.round((pb.estimated_containment || 0.8) * 100)}%`;
+            document.getElementById("pbDisruption").textContent = `${Math.round((pb.projected_business_disruption || 0.15) * 100)}%`;
+            document.getElementById("pbStepsCount").textContent = `${pb.total_steps || 0} steps`;
+
+            document.getElementById("grAuthStatus").textContent = gr.authorization_status || "AUTONOMOUS_APPROVED";
+            document.getElementById("grAuthStatus").className = `badge ${gr.authorization_status === 'AUTONOMOUS_APPROVED' ? 'badge-green' : 'badge-yellow'}`;
+            document.getElementById("grRationale").textContent = gr.decision_rationale || "All policy constraints evaluated.";
+
+            document.getElementById("grChecksList").innerHTML = (gr.policy_checks || []).map(chk => `
+                <div style="display: flex; justify-content: space-between; font-size: 11px; padding: 2px 0;">
+                    <span style="color: var(--text-secondary);">${escapeHtml(chk.rule)}:</span>
+                    <span class="badge ${chk.passed ? 'badge-green' : 'badge-red'}">${chk.passed ? 'PASS' : 'FAIL'}</span>
+                </div>
+            `).join("");
+
+            // Steps
+            document.getElementById("actionStepsList").innerHTML = (pb.steps || []).map(s => `
+                <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); padding: 12px; border-radius: var(--radius-sm); display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="width: 24px; height: 24px; border-radius: 50%; background: var(--accent-blue-dim); color: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px;">
+                            ${s.step_number}
+                        </span>
+                        <div>
+                            <div style="font-weight: 700; font-size: 14px; color: var(--text-main);">
+                                ${escapeHtml(s.action)} ➔ <code>${escapeHtml(s.target)}</code>
+                            </div>
+                            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
+                                ${escapeHtml(s.description)}
+                            </div>
+                        </div>
+                    </div>
+                    <div style="text-align: right;">
+                        <span class="badge badge-purple">Rollback: ${escapeHtml(s.rollback_action)}</span>
+                    </div>
+                </div>
+            `).join("");
+
+            // Exec logs
+            document.getElementById("execStatusBadge").textContent = ex.status || "READY";
+            document.getElementById("execStatusBadge").className = `badge ${ex.status === 'SUCCESS' ? 'badge-green' : 'badge-yellow'}`;
+            document.getElementById("execConsole").innerHTML = (ex.logs || ["[READY] Playbook generated. Choose Dry-Run or Live execution."]).map(l => `
+                <div style="padding: 2px 0;">${escapeHtml(l)}</div>
+            `).join("");
+        }
+
+        // EXECUTE PLAYBOOK (DRY RUN OR LIVE)
+        async function triggerPlaybookExecution(dryRun) {
+            if (!activeIncident) {
+                alert("Please select an incident first.");
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/action/execute", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        incident_id: activeIncident.incident_id,
+                        dry_run: dryRun,
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Execution failed");
+
+                lastExecutionId = data.execution?.execution_id;
+                alert(`${dryRun ? 'Dry-Run Simulation' : 'Live Remediation'} Complete!\nExecution ID: ${lastExecutionId}\nStatus: ${data.execution?.status}`);
+
+                selectIncident(activeIncident.incident_id);
+                loadDynamicState();
+            } catch (err) {
+                alert("Execution Error: " + err.message);
+            }
+        }
+
+        // ROLLBACK EXECUTION
+        async function triggerRollback() {
+            if (!lastExecutionId) {
+                alert("No active execution found to rollback.");
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/action/rollback", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ execution_id: lastExecutionId })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Rollback failed");
+
+                alert(`Rollback Complete!\nExecution ${lastExecutionId} has been safely reverted in reverse order (LIFO).`);
+                if (activeIncident) selectIncident(activeIncident.incident_id);
+                loadDynamicState();
+            } catch (err) {
+                alert("Rollback Error: " + err.message);
+            }
+        }
+
+        // RENDER PAGE 5: CLOSED LOOP & STATE
+        function renderClosedLoopPage(eio, cycle) {
+            const cl = cycle.closed_loop || {};
+            document.getElementById("clContainmentBadge").textContent = cl.threat_contained ? "Threat Contained" : "Active Observation";
+            document.getElementById("clContainmentBadge").className = `badge ${cl.threat_contained ? 'badge-green' : 'badge-yellow'}`;
+            document.getElementById("clSummaryText").textContent = cl.summary || "Real-time telemetry verification confirmed that threat progression halted post-mitigation.";
+            loadDynamicState();
+        }
+
+        // LOAD KNOWLEDGE STORE
+        async function loadKnowledgeStore() {
+            try {
+                const res = await fetch("/api/iks");
+                const data = await res.json();
+                const users = data.users || {};
+                const hosts = data.hosts || {};
+                const edges = data.network_edges || [];
+                const groups = data.group_memberships || {};
+
+                // Update counters
+                document.getElementById("iksUserCount").textContent = `${Object.keys(users).length} Identities`;
+                document.getElementById("iksHostCount").textContent = `${Object.keys(hosts).length} Assets`;
+                document.getElementById("iksEdgeCount").textContent = `${edges.length} Zone Edges`;
+                document.getElementById("iksGroupCount").textContent = `${Object.keys(groups).length} Mappings`;
+
+                // Render Users Table
+                document.getElementById("iksUsersTableBody").innerHTML = Object.entries(users).map(([u, info]) => {
+                    const isHash = info.source === "hash_baseline";
+                    const srcBadge = isHash ? '<span class="badge badge-yellow" title="Discovered node (heuristic, not evidence)">hash_baseline (heuristic)</span>' : '<span class="badge badge-green">curated</span>';
+                    return `
+                    <tr>
+                        <td><strong style="color: var(--accent-blue); font-family: var(--font-mono);">${escapeHtml(u)}</strong></td>
+                        <td>${escapeHtml(info.department || 'Unknown')}</td>
+                        <td><span class="badge badge-blue">Tier ${info.privilege_tier || 3}</span></td>
+                        <td>${escapeHtml(info.role || 'Standard')}</td>
+                        <td><span class="badge ${info.auth_strength === 'mfa' ? 'badge-green' : (info.auth_strength === 'password_only' ? 'badge-yellow' : 'badge-red')}">${escapeHtml(info.auth_strength || 'standard')}</span></td>
+                        <td>${srcBadge}</td>
+                    </tr>`;
+                }).join("");
+
+                // Render Hosts Table
+                document.getElementById("iksHostsTableBody").innerHTML = Object.entries(hosts).map(([h, info]) => {
+                    const isHash = info.source === "hash_baseline";
+                    const srcBadge = isHash ? '<span class="badge badge-yellow" title="Discovered node (heuristic, not evidence)">hash_baseline (heuristic)</span>' : '<span class="badge badge-green">curated</span>';
+                    const crit = info.criticality || 3;
+                    const critColor = crit >= 8 ? 'var(--accent-red)' : (crit >= 5 ? 'var(--accent-yellow)' : 'var(--accent-blue)');
+                    const critNote = (isHash || info.criticality_known === false) ? '<div style="font-size:10px;color:var(--text-muted);">(heuristic, not evidence)</div>' : '';
+                    return `
+                        <tr>
+                            <td><strong style="font-family: var(--font-mono);">${escapeHtml(h)}</strong></td>
+                            <td style="color: var(--text-muted);">${escapeHtml(info.hostname || '-')}</td>
+                            <td>${escapeHtml(info.asset_type || 'workstation')}</td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <strong style="color: ${critColor}; font-family: var(--font-mono);">${crit}/10</strong>
+                                    <div style="width: 50px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden;">
+                                        <div style="width: ${crit * 10}%; height: 100%; background: ${critColor};"></div>
+                                    </div>
+                                </div>
+                                ${critNote}
+                            </td>
+                            <td><span class="badge badge-purple">${escapeHtml(info.network_zone || 'corp-lan')}</span></td>
+                            <td>${srcBadge}</td>
+                        </tr>
+                    `;
+                }).join("");
+
+                // Render Network Edges
+                document.getElementById("iksEdgesTableBody").innerHTML = edges.map(e => `
+                    <tr>
+                        <td><span class="badge badge-purple">${escapeHtml(e.from_zone)}</span></td>
+                        <td style="color: var(--accent-blue); font-weight: 700;">➔</td>
+                        <td><span class="badge badge-blue">${escapeHtml(e.to_zone)}</span></td>
+                        <td>
+                            ${(e.allowed_protocols || []).map(p => `<span class="badge badge-green" style="margin-right: 4px;">${escapeHtml(p.toUpperCase())}</span>`).join("")}
+                        </td>
+                    </tr>
+                `).join("");
+
+                // Render Group Memberships
+                document.getElementById("iksGroupsTableBody").innerHTML = Object.entries(groups).map(([u, grpList]) => `
+                    <tr>
+                        <td><strong style="font-family: var(--font-mono); color: var(--accent-blue);">${escapeHtml(u)}</strong></td>
+                        <td>
+                            ${(grpList || []).map(g => `<span class="badge badge-yellow" style="margin-right: 4px;">${escapeHtml(g)}</span>`).join("")}
+                        </td>
+                    </tr>
+                `).join("");
+
+                // ---- ACTIVE DATASET & DISCOVERED ENTITY COUNTS ----
+                const activeDs = data.active_dataset || {};
+                const counts = data.counts || {};
+                const discEdges = data.discovered_edges || [];
+                const discProcs = data.discovered_processes || [];
+
+                // Dataset badge
+                const activeSources = [
+                    activeDs.auth_source, activeDs.proc_source,
+                    activeDs.flows_source, activeDs.dns_source
+                ].filter(Boolean);
+                const badgeEl = document.getElementById("iksActiveDatasetBadge");
+                if (activeSources.length) {
+                    badgeEl.textContent = activeSources.length + " dataset(s) active";
+                    badgeEl.className = "badge badge-green";
+                } else {
+                    badgeEl.textContent = "No session active";
+                    badgeEl.className = "badge badge-purple";
+                }
+                const fname = s => s ? s.split(/[\\/]/).pop() : '—';
+                document.getElementById("iksActiveAuth").textContent   = fname(activeDs.auth_source);
+                document.getElementById("iksActiveProc").textContent   = fname(activeDs.proc_source);
+                document.getElementById("iksActiveFlows").textContent  = fname(activeDs.flows_source);
+                document.getElementById("iksActiveDns").textContent    = fname(activeDs.dns_source);
+
+                // Discovered counts
+                document.getElementById("iksDiscUserCount").textContent = counts.discovered_users || 0;
+                document.getElementById("iksDiscHostCount").textContent = counts.discovered_hosts || 0;
+                document.getElementById("iksDiscConnCount").textContent = counts.discovered_connections || 0;
+                document.getElementById("iksDiscProcCount").textContent = counts.discovered_processes || 0;
+
+                // ---- DISCOVERED NETWORK CONNECTIONS ----
+                const edgesCard = document.getElementById("iksDiscEdgesCard");
+                if (discEdges.length > 0) {
+                    edgesCard.style.display = "";
+                    document.getElementById("iksDiscEdgesBadge").textContent = discEdges.length + " connection" + (discEdges.length !== 1 ? "s" : "");
+                    document.getElementById("iksDiscEdgesTableBody").innerHTML = discEdges.map(e => `
+                        <tr>
+                            <td><code style="color:var(--accent-blue);">${escapeHtml(e.source || '?')}</code></td>
+                            <td style="color:var(--text-muted); font-size:16px;">&#8594;</td>
+                            <td><code style="color:var(--accent-green);">${escapeHtml(e.target || '?')}</code></td>
+                            <td><span class="badge badge-yellow">${escapeHtml(e.protocol || 'TCP')}</span></td>
+                        </tr>
+                    `).join("");
+                } else {
+                    edgesCard.style.display = activeSources.length ? "" : "none";
+                    document.getElementById("iksDiscEdgesTableBody").innerHTML = `<tr><td colspan="4" class="empty-placeholder">No network connections discovered in current dataset(s).</td></tr>`;
+                }
+
+                // ---- DISCOVERED PROCESS EXECUTIONS ----
+                const procsCard = document.getElementById("iksDiscProcsCard");
+                if (discProcs.length > 0) {
+                    procsCard.style.display = "";
+                    document.getElementById("iksDiscProcsBadge").textContent = discProcs.length + " process" + (discProcs.length !== 1 ? "es" : "");
+                    document.getElementById("iksDiscProcsTableBody").innerHTML = discProcs.map(p => `
+                        <tr>
+                            <td><code style="color:var(--accent-blue);">${escapeHtml(p.user || '?')}</code></td>
+                            <td><code style="color:var(--text-secondary);">${escapeHtml(p.host || '?')}</code></td>
+                            <td><strong style="color:var(--accent-purple); font-family:var(--font-mono);">${escapeHtml(p.process_name || '?')}</strong></td>
+                            <td><span class="badge badge-red">${escapeHtml(p.action || 'execute')}</span></td>
+                            <td style="color:var(--text-muted); font-size:11px;">${escapeHtml(String(p.time || '—'))}</td>
+                        </tr>
+                    `).join("");
+                } else if (activeDs.proc_source) {
+                    procsCard.style.display = "";
+                    document.getElementById("iksDiscProcsTableBody").innerHTML = `<tr><td colspan="5" class="empty-placeholder">Proc dataset loaded but no process-level EIOs extracted yet. Try loading a larger time slice.</td></tr>`;
+                } else {
+                    procsCard.style.display = "none";
+                }
+
+            } catch (err) {
+                console.error("Error loading knowledge store:", err);
+            }
+        }
+
+        // LOAD DYNAMIC KNOWLEDGE STORE STATE
+        async function loadDynamicState() {
+            try {
+                const res = await fetch("/api/state");
+                const state = await res.json();
+                const hosts = state.hosts || {};
+                const users = state.users || {};
+
+                // Update KPIs
+                const isoCount = Object.values(hosts).filter(s => s === "ISOLATED" || s === "QUARANTINED").length;
+                const revCount = Object.values(users).filter(s => s === "SESSION_REVOKED" || s === "MFA_ENFORCED").length;
+                kpiIsolations.textContent = isoCount;
+                kpiRevocations.textContent = revCount;
+
+                // Hosts table
+                const hostKeys = Object.keys(hosts);
+                if (hostKeys.length === 0) {
+                    document.getElementById("clHostsTableBody").innerHTML = `<tr><td colspan="4" style="color: var(--text-muted); padding: 12px;">All enterprise hosts currently in normal ACTIVE posture.</td></tr>`;
+                } else {
+                    document.getElementById("clHostsTableBody").innerHTML = hostKeys.map(h => `
+                        <tr>
+                            <td><code>${escapeHtml(h)}</code></td>
+                            <td>${h.includes("srv") ? "9/10" : "3/10"}</td>
+                            <td>${h.includes("srv") ? "prod-core" : "corp-lan"}</td>
+                            <td><span class="badge ${hosts[h] === 'ISOLATED' ? 'badge-red' : 'badge-green'}">${escapeHtml(hosts[h])}</span></td>
+                        </tr>
+                    `).join("");
+                }
+
+                // Users table
+                const userKeys = Object.keys(users);
+                if (userKeys.length === 0) {
+                    document.getElementById("clUsersTableBody").innerHTML = `<tr><td colspan="4" style="color: var(--text-muted); padding: 12px;">All accounts currently in normal ACTIVE posture.</td></tr>`;
+                } else {
+                    document.getElementById("clUsersTableBody").innerHTML = userKeys.map(u => `
+                        <tr>
+                            <td><code>${escapeHtml(u)}</code></td>
+                            <td>Finance</td>
+                            <td>Tier 2</td>
+                            <td><span class="badge ${users[u].includes('REVOKED') ? 'badge-yellow' : 'badge-purple'}">${escapeHtml(users[u])}</span></td>
+                        </tr>
+                    `).join("");
+                }
+            } catch (err) {
+                console.warn("Error loading state:", err);
+            }
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function renderMarkdown(str) {
+            if (str === null || str === undefined) return "";
+            let safe = escapeHtml(String(str));
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\r\n|\n|\r/g, '<br>');
+            return safe;
+        }
+
+        // --- Multi-Node Fleet Management ---
+        function toggleFleetModal() {
+            const m = document.getElementById("fleetModal");
+            if (!m) return;
+            m.style.display = (m.style.display === "none" || !m.style.display) ? "flex" : "none";
+            if (m.style.display === "flex") {
+                loadFleetNodes();
+                const loc = window.location.hostname || "192.168.1.X";
+                const port = window.location.port || "5000";
+                const el = document.getElementById("fleetServerIp");
+                if (el) el.textContent = `${loc}:${port}`;
+            }
+        }
+
+        async function loadFleetNodes() {
+            try {
+                const res = await fetch("/api/live/nodes");
+                if (!res.ok) return;
+                const data = await res.json();
+                const nodes = data.nodes || [];
+                const onlineCount = data.online_count || 0;
+                
+                const countBadge = document.getElementById("fleetNodeCount");
+                if (countBadge) countBadge.textContent = `${onlineCount} Online`;
+                
+                const kpi = document.getElementById("kpiFleetNodes");
+                if (kpi) kpi.textContent = `${onlineCount} Active`;
+
+                const tbody = document.getElementById("fleetTableBody");
+                if (!tbody) return;
+
+                if (nodes.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" style="padding: 16px; text-align: center; color: var(--text-muted);">No external nodes connected yet. Run <code>python shipper.py</code> on team laptops!</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = nodes.map(n => `
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
+                        <td style="padding: 8px 6px; font-weight: 600; color: #fff;">
+                            ${escapeHtml(n.node_id)} ${n.is_server ? '<span class="badge badge-blue" style="font-size: 9px; margin-left: 4px;">HOST</span>' : ''}
+                        </td>
+                        <td style="padding: 8px 6px; font-family: var(--font-mono); color: var(--accent-blue);">${escapeHtml(n.node_ip)}</td>
+                        <td style="padding: 8px 6px;">
+                            <span class="badge ${n.status === 'ONLINE' ? 'badge-green' : 'badge-yellow'}">● ${n.status}</span>
+                        </td>
+                        <td style="padding: 8px 6px; font-family: var(--font-mono); font-weight: 700;">${n.event_count}</td>
+                        <td style="padding: 8px 6px; color: var(--text-secondary);">${escapeHtml(n.active_user)}</td>
+                        <td style="padding: 8px 6px; font-size: 11px; color: var(--text-muted);">${(n.channels || []).join(", ") || "General"}</td>
+                    </tr>
+                `).join("");
+            } catch (e) {
+                console.warn("Fleet nodes error:", e);
+            }
+        }
+
+        // Initialize state on load
+        loadDynamicState();
+        startLLMStatusMonitor();
+        loadFleetNodes();
+        setInterval(loadFleetNodes, 3000);
+</script>
+
+<!-- FLEET NODES MODAL -->
+<div id="fleetModal" style="display: none; position: fixed; inset: 0; background: rgba(6, 9, 14, 0.85); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: var(--bg-panel); border: 1px solid var(--border-highlight); border-radius: var(--radius-lg); width: 740px; max-width: 95vw; box-shadow: 0 20px 40px rgba(0,0,0,0.6); overflow: hidden; display: flex; flex-direction: column;">
+        <div style="padding: 16px 20px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 22px;">💻</span>
+                <div>
+                    <div style="font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: #fff;">Connected Endpoint Fleet (Wi-Fi Multi-Node)</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Real-time telemetry streams from all connected team laptops</div>
+                </div>
+            </div>
+            <button onclick="toggleFleetModal()" style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; padding: 4px 8px;">✕</button>
+        </div>
+        
+        <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 12px; font-size: 12px; color: var(--text-secondary);">
+                <div style="font-weight: 600; color: var(--accent-blue); margin-bottom: 4px;">📡 How Your Friends Connect Over Wi-Fi:</div>
+                <div>Have your friends run the zero-risk shipper script pointing to your server's Wi-Fi IP:</div>
+                <code style="display: block; background: #06090e; padding: 8px; border-radius: 4px; margin-top: 6px; color: var(--accent-green); font-family: var(--font-mono); font-size: 11px;">python shipper.py http://<span id="fleetServerIp">192.168.1.X:5001</span></code>
+            </div>
+
+            <div style="max-height: 280px; overflow-y: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 11px; text-transform: uppercase;">
+                            <th style="padding: 8px 6px;">Node Name</th>
+                            <th style="padding: 8px 6px;">IP Address</th>
+                            <th style="padding: 8px 6px;">Status</th>
+                            <th style="padding: 8px 6px;">Shipped Events</th>
+                            <th style="padding: 8px 6px;">Active User</th>
+                            <th style="padding: 8px 6px;">Channels</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fleetTableBody">
+                        <tr><td colspan="6" style="padding: 16px; text-align: center; color: var(--text-muted);">Waiting for endpoint nodes to connect...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div style="padding: 12px 20px; background: var(--bg-surface); border-top: 1px solid var(--border-subtle); display: flex; justify-content: flex-end;">
+            <button class="btn btn-secondary" onclick="toggleFleetModal()">Close</button>
+        </div>
+    </div>
+</div>
+</body>
+</html>

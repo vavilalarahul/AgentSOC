@@ -1,0 +1,39 @@
+{
+  "_comment": "Curated Knowledge Store core. Deliberate, human-decided values for a representative subset of entities — mirrors the paper's hand-built 50-node synthetic topology. Anything NOT listed here falls back to knowledge_store/store.py's rule-based generator, not to these defaults.",
+
+  "users": {
+    "U317": { "type": "user", "department": "Cloud Admin", "privilege_tier": 1, "role": "Privileged", "auth_strength": "password_only" },
+    "U147": { "type": "user", "department": "IT Operations", "privilege_tier": 3, "role": "Standard", "auth_strength": "mfa" },
+    "U205": { "type": "user", "department": "Marketing", "privilege_tier": 3, "role": "Standard", "auth_strength": "mfa" },
+    "U104": { "type": "user", "department": "Finance", "privilege_tier": 2, "role": "Standard", "auth_strength": "password_only" },
+    "U102": { "type": "user", "department": "Finance", "privilege_tier": 2, "role": "Standard", "auth_strength": "password_only" },
+    "ANONYMOUS LOGON": { "type": "unknown", "department": "Unauthenticated", "privilege_tier": 5, "role": "Unauthenticated", "auth_strength": "none" },
+    "user123": { "type": "user", "department": "Finance", "privilege_tier": 2, "role": "Standard", "auth_strength": "password_only" }
+  },
+
+  "hosts": {
+    "C660": { "asset_type": "server", "criticality": 9, "network_zone": "prod-core", "hostname": "srv-fin-03" },
+    "C890": { "asset_type": "server", "criticality": 6, "network_zone": "prod-core" },
+    "C625": { "asset_type": "workstation", "criticality": 3, "network_zone": "corp-lan" },
+    "C653": { "asset_type": "workstation", "criticality": 3, "network_zone": "corp-lan" },
+    "C712": { "asset_type": "workstation", "criticality": 4, "network_zone": "corp-lan" },
+    "C586": { "asset_type": "server", "criticality": 7, "network_zone": "shared-services", "hostname": "svc-print-file-01" },
+    "C988": { "asset_type": "workstation", "criticality": 2, "network_zone": "corp-lan" },
+    "C1020": { "asset_type": "workstation", "criticality": 2, "network_zone": "corp-lan" },
+    "C1021": { "asset_type": "workstation", "criticality": 2, "network_zone": "corp-lan" },
+    "ws-fin-27": { "asset_type": "workstation", "criticality": 3, "network_zone": "corp-lan" },
+    "srv-fin-03": { "asset_type": "server", "criticality": 9, "network_zone": "prod-core" }
+  },
+
+  "network_edges": [
+    { "from_zone": "corp-lan", "to_zone": "prod-core", "allowed_protocols": ["smb", "kerberos"] },
+    { "from_zone": "corp-lan", "to_zone": "shared-services", "allowed_protocols": ["smb", "kerberos", "ldap"] },
+    { "from_zone": "shared-services", "to_zone": "prod-core", "allowed_protocols": ["smb", "kerberos"] }
+  ],
+
+  "group_memberships": {
+    "user123": ["finance-app-access", "smb-prod-core-access"],
+    "U317": ["domain-admins"],
+    "U147": ["it-ops-group"]
+  }
+}

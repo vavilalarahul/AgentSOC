@@ -1,0 +1,761 @@
+{
+  "scenario": "3_wrong_no_success",
+  "incident": {
+    "incident_id": "INC-RT-alice-CORP-WKSTN-77",
+    "schema_version": "2.0",
+    "ingestion": {
+      "source_system": "AgentSOC-Realtime-Stream",
+      "log_category": "auth",
+      "raw_event_ref": "stream:alice:CORP-WKSTN-77:1700000010-1700000030"
+    },
+    "event_core": {
+      "timestamp": "2023-11-14T22:13:50Z",
+      "event_time_raw": "1700000030",
+      "event_type": "Windows Authentication Failure",
+      "action": "login",
+      "outcome": "failure",
+      "severity_raw": null
+    },
+    "actor": {
+      "type": "user",
+      "id": "alice",
+      "privilege_tier": 3,
+      "department": "Unknown",
+      "auth_strength": "unknown"
+    },
+    "source_entity": {
+      "host_or_ip": "CORP-WKSTN-77",
+      "asset_type": "workstation",
+      "criticality": 1,
+      "network_zone": "unknown"
+    },
+    "target_entity": {
+      "host_or_ip": "CORP-WKSTN-77",
+      "asset_type": "workstation",
+      "criticality": 1,
+      "network_zone": "unknown",
+      "port": null,
+      "protocol": null
+    },
+    "context": {
+      "historical_baseline": "No prior access to CORP-WKSTN-77 observed in this batch (0 prior accesses)",
+      "deviation_flags": [
+        "first_observed_user_destination_access",
+        "repeated_authentication_failures",
+        "off_hours_activity"
+      ],
+      "related_incident_ids": [],
+      "attack_technique_hint": "T1110"
+    },
+    "event_statistics": {
+      "observation_window": "5 minutes",
+      "failed_attempts": 3,
+      "successful_attempts": 0,
+      "total_raw_events_clustered": 3
+    },
+    "risk_indicators": {
+      "cross_tier_access": false,
+      "off_hours": true,
+      "geo_anomaly": false,
+      "rare_event_for_actor": true,
+      "brute_force_pattern": false,
+      "repeated_authentication_failures": true,
+      "suspicious_process": false,
+      "suspicious_network": false,
+      "privileged_activity": false,
+      "service_installation": false,
+      "confidence_of_flags": 0.45
+    },
+    "details": {
+      "event_ids": [
+        4625,
+        4625,
+        4625
+      ],
+      "channel": "Security",
+      "source_type": "Windows Security Event Log",
+      "event_details": [
+        {
+          "source_name": "Microsoft-Windows-Security-Auditing",
+          "computer_name": "CORP-WKSTN-77",
+          "event_category": 0,
+          "event_id": 4625,
+          "logon_type": "2",
+          "status": "0xc000006d",
+          "sub_status": "0xc000006a",
+          "failure_reason": "Incorrect password / Bad password",
+          "raw_target_user": "alice",
+          "user_resolution": "direct",
+          "timestamp_source": "event_time",
+          "workstation_name": "CORP-WKSTN-77",
+          "target_logon_id": "",
+          "ip_address": "127.0.0.1",
+          "command_line": "",
+          "event_data": {
+            "SubjectUserSid": "S-1-5-18",
+            "SubjectUserName": "CORP-WKSTN-77$",
+            "SubjectDomainName": "WORKGROUP",
+            "SubjectLogonId": "0x3e7",
+            "TargetUserSid": "S-1-0-0",
+            "TargetUserName": "alice",
+            "TargetDomainName": "CORP-WKSTN-77",
+            "Status": "0xc000006d",
+            "FailureReason": "%%2313",
+            "SubStatus": "0xc000006a",
+            "LogonType": "2",
+            "LogonProcessName": "User32",
+            "AuthenticationPackageName": "Negotiate",
+            "WorkstationName": "CORP-WKSTN-77",
+            "TransmittedServices": "-",
+            "LmPackageName": "-",
+            "KeyLength": "0",
+            "ProcessId": "0x2a0",
+            "ProcessName": "C:\\Windows\\System32\\winlogon.exe",
+            "IpAddress": "127.0.0.1",
+            "IpPort": "0"
+          },
+          "process_name": "C:\\Windows\\System32\\winlogon.exe",
+          "service_name": "",
+          "source_port": "",
+          "destination_port": "",
+          "protocol": "",
+          "suspicious_process": false,
+          "suspicious_network": false
+        },
+        {
+          "source_name": "Microsoft-Windows-Security-Auditing",
+          "computer_name": "CORP-WKSTN-77",
+          "event_category": 0,
+          "event_id": 4625,
+          "logon_type": "2",
+          "status": "0xc000006d",
+          "sub_status": "0xc000006a",
+          "failure_reason": "Incorrect password / Bad password",
+          "raw_target_user": "-",
+          "user_resolution": "inferred",
+          "timestamp_source": "event_time",
+          "workstation_name": "CORP-WKSTN-77",
+          "target_logon_id": "",
+          "ip_address": "127.0.0.1",
+          "command_line": "",
+          "event_data": {
+            "SubjectUserSid": "S-1-5-18",
+            "SubjectUserName": "CORP-WKSTN-77$",
+            "SubjectDomainName": "WORKGROUP",
+            "SubjectLogonId": "0x3e7",
+            "TargetUserSid": "S-1-0-0",
+            "TargetUserName": "-",
+            "TargetDomainName": "CORP-WKSTN-77",
+            "Status": "0xc000006d",
+            "FailureReason": "%%2313",
+            "SubStatus": "0xc000006a",
+            "LogonType": "2",
+            "LogonProcessName": "User32",
+            "AuthenticationPackageName": "Negotiate",
+            "WorkstationName": "CORP-WKSTN-77",
+            "TransmittedServices": "-",
+            "LmPackageName": "-",
+            "KeyLength": "0",
+            "ProcessId": "0x2a0",
+            "ProcessName": "C:\\Windows\\System32\\winlogon.exe",
+            "IpAddress": "127.0.0.1",
+            "IpPort": "0"
+          },
+          "process_name": "C:\\Windows\\System32\\winlogon.exe",
+          "service_name": "",
+          "source_port": "",
+          "destination_port": "",
+          "protocol": "",
+          "suspicious_process": false,
+          "suspicious_network": false
+        },
+        {
+          "source_name": "Microsoft-Windows-Security-Auditing",
+          "computer_name": "CORP-WKSTN-77",
+          "event_category": 0,
+          "event_id": 4625,
+          "logon_type": "2",
+          "status": "0xc000006d",
+          "sub_status": "0xc000006a",
+          "failure_reason": "Incorrect password / Bad password",
+          "raw_target_user": "alice",
+          "user_resolution": "direct",
+          "timestamp_source": "event_time",
+          "workstation_name": "CORP-WKSTN-77",
+          "target_logon_id": "",
+          "ip_address": "127.0.0.1",
+          "command_line": "",
+          "event_data": {
+            "SubjectUserSid": "S-1-5-18",
+            "SubjectUserName": "CORP-WKSTN-77$",
+            "SubjectDomainName": "WORKGROUP",
+            "SubjectLogonId": "0x3e7",
+            "TargetUserSid": "S-1-0-0",
+            "TargetUserName": "alice",
+            "TargetDomainName": "CORP-WKSTN-77",
+            "Status": "0xc000006d",
+            "FailureReason": "%%2313",
+            "SubStatus": "0xc000006a",
+            "LogonType": "2",
+            "LogonProcessName": "User32",
+            "AuthenticationPackageName": "Negotiate",
+            "WorkstationName": "CORP-WKSTN-77",
+            "TransmittedServices": "-",
+            "LmPackageName": "-",
+            "KeyLength": "0",
+            "ProcessId": "0x2a0",
+            "ProcessName": "C:\\Windows\\System32\\winlogon.exe",
+            "IpAddress": "127.0.0.1",
+            "IpPort": "0"
+          },
+          "process_name": "C:\\Windows\\System32\\winlogon.exe",
+          "service_name": "",
+          "source_port": "",
+          "destination_port": "",
+          "protocol": "",
+          "suspicious_process": false,
+          "suspicious_network": false
+        }
+      ],
+      "process_names": [
+        "C:\\Windows\\System32\\winlogon.exe"
+      ],
+      "service_names": [],
+      "suspicious_processes": [],
+      "suspicious_networks": [],
+      "live_auth_sequence": {
+        "failed_logons_last_window": 3,
+        "success_after_failure": false,
+        "threshold_met": true,
+        "threshold": 3,
+        "time_window_seconds": 300
+      }
+    },
+    "source_events": [
+      {
+        "event_id": "56026",
+        "event_time": "2023-11-14T22:13:30Z",
+        "result": "Failure",
+        "event_id_native": 56026,
+        "event_type": "Windows Authentication Failure"
+      },
+      {
+        "event_id": "56027",
+        "event_time": "2023-11-14T22:13:40Z",
+        "result": "Failure",
+        "event_id_native": 56027,
+        "event_type": "Windows Authentication Failure"
+      },
+      {
+        "event_id": "56028",
+        "event_time": "2023-11-14T22:13:50Z",
+        "result": "Failure",
+        "event_id_native": 56028,
+        "event_type": "Windows Authentication Failure"
+      }
+    ],
+    "enrichment_meta": {
+      "enriched_at": "2026-10-04T15:00:25Z",
+      "enrichment_sources_used": [
+        "IAM",
+        "CMDB",
+        "behavioral-baseline"
+      ],
+      "enrichment_version": "2.0"
+    }
+  },
+  "reasoning": {
+    "incident_id": "INC-RT-alice-CORP-WKSTN-77",
+    "hypotheses": [
+      {
+        "id": "H1",
+        "description": "Credential misuse via brute-force attack from CORP-WKSTN-77 to CORP-WKSTN-77",
+        "mitre_techniques": [
+          "T1110"
+        ],
+        "confidence": 0.75,
+        "evidence": "Multiple authentication failures followed by a success within the observation window.",
+        "fallback_used": true
+      },
+      {
+        "id": "H2",
+        "description": "Repeated authentication failures for alice may indicate password spraying or brute-force activity",
+        "mitre_techniques": [
+          "T1110"
+        ],
+        "confidence": 0.62,
+        "evidence": "The configured failed-login threshold was reached within the live observation window without a successful authentication.",
+        "fallback_used": true
+      },
+      {
+        "id": "H3",
+        "description": "Benign administrative action or routine network access by alice",
+        "mitre_techniques": [],
+        "confidence": 0.2,
+        "evidence": "Activity may represent atypical but authorized administrative login or system test.",
+        "fallback_used": true
+      }
+    ],
+    "structural_validation": [
+      {
+        "hypothesis_id": "H1",
+        "feasible": "conditional",
+        "reason": "Enterprise CMDB topology uncurated; activity observed over discovered telemetry edge (conditional reachability)."
+      },
+      {
+        "hypothesis_id": "H2",
+        "feasible": "conditional",
+        "reason": "Enterprise CMDB topology uncurated; activity observed over discovered telemetry edge (conditional reachability)."
+      },
+      {
+        "hypothesis_id": "H3",
+        "feasible": "conditional",
+        "reason": "Enterprise CMDB topology uncurated; activity observed over discovered telemetry edge (conditional reachability)."
+      }
+    ],
+    "ranked_actions": [
+      {
+        "action": "ENABLE_MFA",
+        "target": "alice",
+        "containment": 0.45,
+        "business_impact": 0.1,
+        "composite_score": 1.7,
+        "calculation_detail": "0.70 \u00d7 0.450 - 0.30 \u00d7 0.100 = 0.285 | Context applicability boost: 3 failed authentication attempts reached the configured threshold without a successful login; step-up authentication is recommended."
+      },
+      {
+        "action": "ISOLATE_HOST",
+        "target": "CORP-WKSTN-77",
+        "containment": 0.7125,
+        "business_impact": 0.05,
+        "composite_score": 0.1935,
+        "calculation_detail": "0.70 \u00d7 0.712 - 0.30 \u00d7 0.050 = 0.484"
+      },
+      {
+        "action": "REVOKE_SESSION",
+        "target": "alice",
+        "containment": 0.6375,
+        "business_impact": 0.18,
+        "composite_score": 0.1569,
+        "calculation_detail": "0.70 \u00d7 0.637 - 0.30 \u00d7 0.180 = 0.392"
+      },
+      {
+        "action": "RESTRICT_PRIVILEGES",
+        "target": "alice",
+        "containment": 0.6,
+        "business_impact": 0.15,
+        "composite_score": 0.15,
+        "calculation_detail": "0.70 \u00d7 0.600 - 0.30 \u00d7 0.150 = 0.375"
+      },
+      {
+        "action": "QUARANTINE_ACCESS",
+        "target": "CORP-WKSTN-77",
+        "containment": 0.525,
+        "business_impact": 0.04,
+        "composite_score": 0.1422,
+        "calculation_detail": "0.70 \u00d7 0.525 - 0.30 \u00d7 0.040 = 0.355"
+      },
+      {
+        "action": "MONITOR_ONLY",
+        "target": "CORP-WKSTN-77",
+        "containment": 0.1125,
+        "business_impact": 0.02,
+        "composite_score": 0.0291,
+        "calculation_detail": "0.70 \u00d7 0.112 - 0.30 \u00d7 0.020 = 0.073"
+      }
+    ],
+    "recommendation": "ENABLE_MFA on alice",
+    "recommendation_reason": "3 failed authentication attempts reached the configured threshold without a successful login; step-up authentication is recommended.",
+    "severity": "MEDIUM",
+    "recommendation_confidence": 0.7,
+    "execution_mode": "SIMULATION_ONLY",
+    "timing_ms": {
+      "nce_ms": 0.24,
+      "sse_ms": 0.05,
+      "rsem_ms": 0.11,
+      "total_ms": 0.4
+    },
+    "narrative": {
+      "what_happened": "\u2022 **Authentication Failure**: `alice` failed authentication.\n\u2022 **Threat Context**: 3 failed attempt(s) observed in the configured window.\n\u2022 **Telemetry**: Windows Security Event 4625.",
+      "why_suspicious_or_benign": "\u2022 **Recommendation Basis**: The final advisory action is selected by RSEM from the correlated Windows telemetry and surviving hypotheses.\n\u2022 **Authentication Correlation**: The configured failed-login threshold was reached without a successful logon.",
+      "how_attack_progresses": "\u2022 **Assessment**: AgentSOC continues correlating subsequent telemetry before escalating unrelated activity.",
+      "how_to_remediate": "\u2022 **Advisory Action**: Display the RSEM recommendation to the analyst.\n\u2022 **Execution Boundary**: Windows Live mode is read-only; no endpoint remediation is performed.",
+      "reasoning_mode": "OFFLINE_FALLBACK",
+      "model_name": "Deterministic Windows Live Grounding Engine (Offline)"
+    },
+    "formulas": {
+      "perception": {
+        "formula_name": "Multi-Factor Deviation Scoring",
+        "formula_latex": "S_{\\text{perception}} = \\left(\\sum_{i=1}^{k} w_i \\cdot \\mathbb{I}(\\text{flag}_i)\\right) \\times \\left(1 + \\frac{C_{\\text{target}}}{10}\\right)",
+        "active_flags": [],
+        "raw_flag_weight_sum": 0.25,
+        "target_criticality": 1,
+        "criticality_multiplier": 1.1,
+        "final_score": 0.45,
+        "calculation_steps": [
+          "1. Base Confidence Prior: C_base = 0.25",
+          "6. Target Asset Criticality Scaling: C_target = 1/10",
+          "7. Computed Perception Confidence: S_perception = 0.450 (Scaled Priority: 45/100)"
+        ]
+      },
+      "nce": {
+        "formula_name": "Bayesian Multi-Hypothesis Evidence Likelihood",
+        "formula_latex": "P(H_m \\mid \\mathcal{E}) = \\frac{P(H_m) \\prod_j P(e_j \\mid H_m)}{\\sum_k P(H_k) \\prod_j P(e_j \\mid H_k)}",
+        "hypotheses_evaluation": [
+          {
+            "id": "H1",
+            "description": "Credential misuse via brute-force attack from CORP-WKSTN-77 to CORP-WKSTN-77",
+            "mitre_techniques": [
+              "T1110"
+            ],
+            "confidence": 0.75,
+            "evidence": "Multiple authentication failures followed by a success within the observation window."
+          },
+          {
+            "id": "H2",
+            "description": "Repeated authentication failures for alice may indicate password spraying or brute-force activity",
+            "mitre_techniques": [
+              "T1110"
+            ],
+            "confidence": 0.62,
+            "evidence": "The configured failed-login threshold was reached within the live observation window without a successful authentication."
+          },
+          {
+            "id": "H3",
+            "description": "Benign administrative action or routine network access by alice",
+            "mitre_techniques": [],
+            "confidence": 0.2,
+            "evidence": "Activity may represent atypical but authorized administrative login or system test."
+          }
+        ],
+        "calculation_steps": [
+          "1. Prior Probabilities P(H): Equal prior distribution assigned across proposed hypotheses.",
+          "2. Evidence Evaluation E: Observed failure count, cross-tier access, and rare baseline deviations weighted.",
+          "   * [H1] 'Credential misuse via brute-force attack from...': Likelihood Score = 0.750 | Techniques: ['T1110']",
+          "   * [H2] 'Repeated authentication failures for alice ma...': Likelihood Score = 0.620 | Techniques: ['T1110']",
+          "   * [H3] 'Benign administrative action or routine netwo...': Likelihood Score = 0.200 | Techniques: None (Benign)",
+          "3. Normalization: Posterior probabilities normalized to ensure consistent risk ranking."
+        ]
+      },
+      "sse": {
+        "formula_name": "Graph-Constrained Topology Path Feasibility",
+        "formula_latex": "\\text{Feasibility}(H) = \\mathbb{I}(\\text{PathExists}(G, s, t, p)) \\cdot \\mathbb{I}(\\text{Curated}(u, s, t)) \\cdot \\mathbb{I}(\\text{PrivilegeValid}(\\text{Tier}_u, C_t))",
+        "graph_reachability": true,
+        "curated_status": false,
+        "privilege_valid": true,
+        "calculation_steps": [
+          "1. Node Curation Check: Actor 'alice', Source 'CORP-WKSTN-77', Target 'CORP-WKSTN-77' -> Curated = False",
+          "2. Graph Network Reachability: PathExists(G, 'CORP-WKSTN-77', 'CORP-WKSTN-77', proto='ANY') -> Reachable = True",
+          "   * [H1] Conditional: Uncurated identity/host with observed graph edge.",
+          "   * [H2] Conditional: Uncurated identity/host with observed graph edge.",
+          "   * [H3] Conditional: Uncurated identity/host with observed graph edge.",
+          "3. Structural Grounding Filter: Only Feasible & Conditional hypotheses propagate to RSEM."
+        ]
+      },
+      "rsem": {
+        "formula_name": "Multi-Objective Decision Utility Optimization",
+        "formula_latex": "U(A) = \\alpha \\cdot \\text{Containment}(A) - \\beta \\cdot \\text{BusinessDisruption}(A)",
+        "alpha": 0.7,
+        "beta": 0.3,
+        "threat_confidence_used": 0.75,
+        "action_evaluations": [
+          {
+            "action": "ISOLATE_HOST",
+            "target": "CORP-WKSTN-77",
+            "containment": 0.7125,
+            "business_impact": 0.05,
+            "composite_score": 0.4837,
+            "calculation": "0.70 \u00d7 0.712 - 0.30 \u00d7 0.050 = 0.484"
+          },
+          {
+            "action": "REVOKE_SESSION",
+            "target": "alice",
+            "containment": 0.6375,
+            "business_impact": 0.18,
+            "composite_score": 0.3922,
+            "calculation": "0.70 \u00d7 0.637 - 0.30 \u00d7 0.180 = 0.392"
+          },
+          {
+            "action": "RESTRICT_PRIVILEGES",
+            "target": "alice",
+            "containment": 0.6,
+            "business_impact": 0.15,
+            "composite_score": 0.375,
+            "calculation": "0.70 \u00d7 0.600 - 0.30 \u00d7 0.150 = 0.375"
+          },
+          {
+            "action": "QUARANTINE_ACCESS",
+            "target": "CORP-WKSTN-77",
+            "containment": 0.525,
+            "business_impact": 0.04,
+            "composite_score": 0.3555,
+            "calculation": "0.70 \u00d7 0.525 - 0.30 \u00d7 0.040 = 0.355"
+          },
+          {
+            "action": "ENABLE_MFA",
+            "target": "alice",
+            "containment": 0.45,
+            "business_impact": 0.1,
+            "composite_score": 0.285,
+            "calculation": "0.70 \u00d7 0.450 - 0.30 \u00d7 0.100 = 0.285"
+          },
+          {
+            "action": "MONITOR_ONLY",
+            "target": "CORP-WKSTN-77",
+            "containment": 0.1125,
+            "business_impact": 0.02,
+            "composite_score": 0.0727,
+            "calculation": "0.70 \u00d7 0.112 - 0.30 \u00d7 0.020 = 0.073"
+          }
+        ],
+        "calculation_steps": [
+          "1. Threat Confidence Parameter: Max Surviving Confidence C_max = 0.750",
+          "2. Objective Weighting Parameters: Alpha (Containment Weight) = 0.70, Beta (Disruption Penalty) = 0.30",
+          "3. Optimal Decision Selection: Argmax U(A) = 'ENABLE_MFA' with Composite Score 1.700",
+          "4. Windows Live Context: Severity=MEDIUM; Confidence=0.70",
+          "5. Recommendation Rationale: 3 failed authentication attempts reached the configured threshold without a successful login; step-up authentication is recommended."
+        ]
+      }
+    },
+    "reasoning_mode": "OFFLINE_FALLBACK",
+    "model_name": "Deterministic Windows Live Grounding Engine (Offline)"
+  },
+  "recent_events": [
+    {
+      "time_raw": "1700000010",
+      "timestamp": "2023-11-14T22:13:30Z",
+      "user": "alice",
+      "source": "CORP-WKSTN-77",
+      "target": "CORP-WKSTN-77",
+      "event_type": "Windows Authentication Failure",
+      "action": "login",
+      "outcome": "failure",
+      "auth_orientation": "LogOn",
+      "telemetry_source": "WINDOWS_SECURITY_EVENTLOG",
+      "source_type": "windows_event_log",
+      "record_number": 56026,
+      "event_id": 4625,
+      "channel": "Security",
+      "process_name": "C:\\Windows\\System32\\winlogon.exe",
+      "protocol": null,
+      "destination_port": null,
+      "details": {
+        "source_name": "Microsoft-Windows-Security-Auditing",
+        "computer_name": "CORP-WKSTN-77",
+        "event_category": 0,
+        "event_id": 4625,
+        "logon_type": "2",
+        "status": "0xc000006d",
+        "sub_status": "0xc000006a",
+        "failure_reason": "Incorrect password / Bad password",
+        "raw_target_user": "alice",
+        "user_resolution": "direct",
+        "timestamp_source": "event_time",
+        "workstation_name": "CORP-WKSTN-77",
+        "target_logon_id": "",
+        "ip_address": "127.0.0.1",
+        "command_line": "",
+        "event_data": {
+          "SubjectUserSid": "S-1-5-18",
+          "SubjectUserName": "CORP-WKSTN-77$",
+          "SubjectDomainName": "WORKGROUP",
+          "SubjectLogonId": "0x3e7",
+          "TargetUserSid": "S-1-0-0",
+          "TargetUserName": "alice",
+          "TargetDomainName": "CORP-WKSTN-77",
+          "Status": "0xc000006d",
+          "FailureReason": "%%2313",
+          "SubStatus": "0xc000006a",
+          "LogonType": "2",
+          "LogonProcessName": "User32",
+          "AuthenticationPackageName": "Negotiate",
+          "WorkstationName": "CORP-WKSTN-77",
+          "TransmittedServices": "-",
+          "LmPackageName": "-",
+          "KeyLength": "0",
+          "ProcessId": "0x2a0",
+          "ProcessName": "C:\\Windows\\System32\\winlogon.exe",
+          "IpAddress": "127.0.0.1",
+          "IpPort": "0"
+        },
+        "process_name": "C:\\Windows\\System32\\winlogon.exe",
+        "service_name": "",
+        "source_port": "",
+        "destination_port": "",
+        "protocol": "",
+        "suspicious_process": false,
+        "suspicious_network": false
+      },
+      "live_auth_sequence": {
+        "failed_logons_last_window": 1,
+        "success_after_failure": false,
+        "threshold_met": false,
+        "threshold": 3,
+        "time_window_seconds": 300
+      }
+    },
+    {
+      "time_raw": "1700000020",
+      "timestamp": "2023-11-14T22:13:40Z",
+      "user": "alice",
+      "source": "CORP-WKSTN-77",
+      "target": "CORP-WKSTN-77",
+      "event_type": "Windows Authentication Failure",
+      "action": "login",
+      "outcome": "failure",
+      "auth_orientation": "LogOn",
+      "telemetry_source": "WINDOWS_SECURITY_EVENTLOG",
+      "source_type": "windows_event_log",
+      "record_number": 56027,
+      "event_id": 4625,
+      "channel": "Security",
+      "process_name": "C:\\Windows\\System32\\winlogon.exe",
+      "protocol": null,
+      "destination_port": null,
+      "details": {
+        "source_name": "Microsoft-Windows-Security-Auditing",
+        "computer_name": "CORP-WKSTN-77",
+        "event_category": 0,
+        "event_id": 4625,
+        "logon_type": "2",
+        "status": "0xc000006d",
+        "sub_status": "0xc000006a",
+        "failure_reason": "Incorrect password / Bad password",
+        "raw_target_user": "-",
+        "user_resolution": "inferred",
+        "timestamp_source": "event_time",
+        "workstation_name": "CORP-WKSTN-77",
+        "target_logon_id": "",
+        "ip_address": "127.0.0.1",
+        "command_line": "",
+        "event_data": {
+          "SubjectUserSid": "S-1-5-18",
+          "SubjectUserName": "CORP-WKSTN-77$",
+          "SubjectDomainName": "WORKGROUP",
+          "SubjectLogonId": "0x3e7",
+          "TargetUserSid": "S-1-0-0",
+          "TargetUserName": "-",
+          "TargetDomainName": "CORP-WKSTN-77",
+          "Status": "0xc000006d",
+          "FailureReason": "%%2313",
+          "SubStatus": "0xc000006a",
+          "LogonType": "2",
+          "LogonProcessName": "User32",
+          "AuthenticationPackageName": "Negotiate",
+          "WorkstationName": "CORP-WKSTN-77",
+          "TransmittedServices": "-",
+          "LmPackageName": "-",
+          "KeyLength": "0",
+          "ProcessId": "0x2a0",
+          "ProcessName": "C:\\Windows\\System32\\winlogon.exe",
+          "IpAddress": "127.0.0.1",
+          "IpPort": "0"
+        },
+        "process_name": "C:\\Windows\\System32\\winlogon.exe",
+        "service_name": "",
+        "source_port": "",
+        "destination_port": "",
+        "protocol": "",
+        "suspicious_process": false,
+        "suspicious_network": false
+      },
+      "live_auth_sequence": {
+        "failed_logons_last_window": 2,
+        "success_after_failure": false,
+        "threshold_met": false,
+        "threshold": 3,
+        "time_window_seconds": 300
+      }
+    },
+    {
+      "time_raw": "1700000030",
+      "timestamp": "2023-11-14T22:13:50Z",
+      "user": "alice",
+      "source": "CORP-WKSTN-77",
+      "target": "CORP-WKSTN-77",
+      "event_type": "Windows Authentication Failure",
+      "action": "login",
+      "outcome": "failure",
+      "auth_orientation": "LogOn",
+      "telemetry_source": "WINDOWS_SECURITY_EVENTLOG",
+      "source_type": "windows_event_log",
+      "record_number": 56028,
+      "event_id": 4625,
+      "channel": "Security",
+      "process_name": "C:\\Windows\\System32\\winlogon.exe",
+      "protocol": null,
+      "destination_port": null,
+      "details": {
+        "source_name": "Microsoft-Windows-Security-Auditing",
+        "computer_name": "CORP-WKSTN-77",
+        "event_category": 0,
+        "event_id": 4625,
+        "logon_type": "2",
+        "status": "0xc000006d",
+        "sub_status": "0xc000006a",
+        "failure_reason": "Incorrect password / Bad password",
+        "raw_target_user": "alice",
+        "user_resolution": "direct",
+        "timestamp_source": "event_time",
+        "workstation_name": "CORP-WKSTN-77",
+        "target_logon_id": "",
+        "ip_address": "127.0.0.1",
+        "command_line": "",
+        "event_data": {
+          "SubjectUserSid": "S-1-5-18",
+          "SubjectUserName": "CORP-WKSTN-77$",
+          "SubjectDomainName": "WORKGROUP",
+          "SubjectLogonId": "0x3e7",
+          "TargetUserSid": "S-1-0-0",
+          "TargetUserName": "alice",
+          "TargetDomainName": "CORP-WKSTN-77",
+          "Status": "0xc000006d",
+          "FailureReason": "%%2313",
+          "SubStatus": "0xc000006a",
+          "LogonType": "2",
+          "LogonProcessName": "User32",
+          "AuthenticationPackageName": "Negotiate",
+          "WorkstationName": "CORP-WKSTN-77",
+          "TransmittedServices": "-",
+          "LmPackageName": "-",
+          "KeyLength": "0",
+          "ProcessId": "0x2a0",
+          "ProcessName": "C:\\Windows\\System32\\winlogon.exe",
+          "IpAddress": "127.0.0.1",
+          "IpPort": "0"
+        },
+        "process_name": "C:\\Windows\\System32\\winlogon.exe",
+        "service_name": "",
+        "source_port": "",
+        "destination_port": "",
+        "protocol": "",
+        "suspicious_process": false,
+        "suspicious_network": false
+      },
+      "live_auth_sequence": {
+        "failed_logons_last_window": 3,
+        "success_after_failure": false,
+        "threshold_met": true,
+        "threshold": 3,
+        "time_window_seconds": 300
+      },
+      "recommended_action": "ENABLE_MFA on alice",
+      "severity": "MEDIUM",
+      "recommendation_reason": "3 failed authentication attempts reached the configured threshold without a successful login; step-up authentication is recommended.",
+      "execution_mode": "SIMULATION_ONLY"
+    }
+  ],
+  "summary": {
+    "incident_id": "INC-RT-alice-CORP-WKSTN-77",
+    "recommendation": "ENABLE_MFA on alice",
+    "severity": "MEDIUM",
+    "confidence": 0.7,
+    "deviation_flags": [
+      "first_observed_user_destination_access",
+      "repeated_authentication_failures",
+      "off_hours_activity"
+    ],
+    "hypotheses_count": 3,
+    "top_action": "ENABLE_MFA",
+    "execution_mode": "SIMULATION_ONLY"
+  }
+}

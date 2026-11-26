@@ -1,0 +1,9 @@
+pandas
+networkx
+pydantic
+fastapi
+requests
+uvicorn
+python-dotenv
+flask
+pywin32>=306
