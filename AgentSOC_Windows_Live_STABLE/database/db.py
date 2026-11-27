@@ -17,8 +17,11 @@ def connect():
     global _CONN
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     if _CONN is None:
-        _CONN = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=10)
+        _CONN = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30.0)
         _CONN.row_factory = sqlite3.Row
+        _CONN.execute("PRAGMA journal_mode=WAL;")
+        _CONN.execute("PRAGMA synchronous=NORMAL;")
+        _CONN.execute("PRAGMA busy_timeout=10000;")
     return _CONN
 
 

@@ -424,36 +424,173 @@ def get_iks():
             iks_data["graph"] = {"node_count": 50, "edge_count": 3}
         return jsonify(iks_data)
 
-    from knowledge_store.store import _load_curated
+    from knowledge_store.store import _load_curated, get_actor_info, get_target_info, _observed_edges
     from knowledge_store import graph
     curated = _load_curated()
+    users = dict(curated.get("users", {}))
+    hosts = dict(curated.get("hosts", {}))
+    network_edges = list(curated.get("network_edges", []))
+    discovered_edges = []
+    discovered_users = 0
+    discovered_hosts = 0
+    discovered_processes = []
+
+    if live_stream is not None:
+        for eio in live_stream.latest_eios():
+            actor = eio.get("actor") or {}
+            uid = str(actor.get("id") or "").strip()
+            if uid and uid not in users:
+                info = get_actor_info(uid)
+                users[uid] = {
+                    "type": info.get("type", "user"),
+                    "department": "Windows Live" if eio.get("ingestion", {}).get("source_system") == "AgentSOC-Realtime-Stream" else info.get("department", "Discovered"),
+                    "privilege_tier": actor.get("privilege_tier", info.get("privilege_tier", 3)),
+                    "role": "Live Identity",
+                    "auth_strength": actor.get("auth_strength", info.get("auth_strength", "password_only")),
+                    "source": "live_discovered",
+                }
+                discovered_users += 1
+
+            for ent in (eio.get("source_entity") or {}, eio.get("target_entity") or {}):
+                hid = str(ent.get("host_or_ip") or "").strip()
+                if hid and hid not in hosts:
+                    hinfo = get_target_info(hid)
+                    hosts[hid] = {
+                        "hostname": hid,
+                        "asset_type": ent.get("asset_type") or hinfo.get("asset_type", "workstation"),
+                        "criticality": ent.get("criticality") or hinfo.get("criticality", 4),
+                        "network_zone": ent.get("network_zone") or hinfo.get("network_zone", "corp-lan"),
+                        "source": "live_discovered",
+                    }
+                    discovered_hosts += 1
+
+            proc = (eio.get("details") or {}).get("process_name")
+            if proc and proc not in discovered_processes:
+                discovered_processes.append(proc)
+
+        for src, tgt, proto in sorted(_observed_edges):
+            if proto != "ANY" or not any(s == src and t == tgt and p != "ANY" for s, t, p in _observed_edges):
+                discovered_edges.append({"source": src, "target": tgt, "protocol": proto, "source_type": "live_discovered"})
+                network_edges.insert(0, {"from_zone": src, "to_zone": tgt, "allowed_protocols": [proto], "source": "live_discovered"})
+
     dynamic = store.get_dynamic_state()
     try:
         g = graph.build_graph()
         graph_stats = {
-            "node_count": g.number_of_nodes(),
-            "edge_count": g.number_of_edges(),
+            "node_count": g.number_of_nodes() + discovered_hosts,
+            "edge_count": g.number_of_edges() + len(discovered_edges),
         }
     except Exception:
-        graph_stats = {"node_count": 50, "edge_count": 3}
+        graph_stats = {"node_count": len(hosts), "edge_count": len(network_edges)}
+
+    # Place live discovered entries first so they appear immediately at the top of the tables
+    ordered_users = {k: users[k] for k in sorted(users.keys(), key=lambda x: 0 if users[x].get("source") == "live_discovered" else 1)}
+    ordered_hosts = {k: hosts[k] for k in sorted(hosts.keys(), key=lambda x: 0 if hosts[x].get("source") == "live_discovered" else 1)}
 
     return jsonify({
-        "users": curated.get("users", {}),
-        "hosts": curated.get("hosts", {}),
-        "network_edges": curated.get("network_edges", []),
+        "users": ordered_users,
+        "hosts": ordered_hosts,
+        "network_edges": network_edges,
         "group_memberships": curated.get("group_memberships", {}),
-        "discovered_edges": [],
-        "discovered_processes": [],
+        "discovered_edges": discovered_edges,
+        "discovered_processes": discovered_processes,
         "dynamic_state": dynamic,
         "graph": graph_stats,
         "counts": {
-            "total_users": len(curated.get("users", {})),
-            "discovered_users": 0,
-            "total_hosts": len(curated.get("hosts", {})),
-            "discovered_hosts": 0,
-            "discovered_connections": 0,
-            "discovered_processes": 0,
+            "total_users": len(ordered_users),
+            "discovered_users": discovered_users,
+            "total_hosts": len(ordered_hosts),
+            "discovered_hosts": discovered_hosts,
+            "discovered_connections": len(discovered_edges),
+            "discovered_processes": len(discovered_processes),
         }
+    })
+
+
+@app.route("/api/graph")
+def get_attack_graph():
+    """Return a clean node-link topology + live attack path graph for visualization."""
+    nodes_map = {}
+    edges = []
+    seen_edges = set()
+
+    def _add_node(nid, label=None, ntype="host", zone="corp-lan", criticality=3, severity="LOW", rec="MONITOR_ONLY", live=False):
+        if not nid:
+            return
+        key = str(nid)
+        sev_rank = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
+        if key not in nodes_map:
+            nodes_map[key] = {
+                "id": key,
+                "label": label or key,
+                "type": ntype,
+                "zone": zone,
+                "criticality": criticality,
+                "severity": severity,
+                "recommendation": rec,
+                "live": live,
+            }
+        else:
+            existing = nodes_map[key]
+            if sev_rank.get(str(severity).upper(), 1) > sev_rank.get(str(existing["severity"]).upper(), 1):
+                existing["severity"] = severity
+                existing["recommendation"] = rec
+            if live:
+                existing["live"] = True
+
+    def _add_edge(src, tgt, label="", severity="LOW", live=False):
+        if not src or not tgt:
+            return
+        ekey = (str(src), str(tgt), str(label))
+        if ekey not in seen_edges:
+            seen_edges.add(ekey)
+            edges.append({
+                "source": str(src),
+                "target": str(tgt),
+                "label": label,
+                "severity": severity,
+                "live": live,
+            })
+
+    # 1. Include core enterprise topology sample from Knowledge Store
+    try:
+        from knowledge_store import graph as ks_graph
+        g = ks_graph.build_graph()
+        for n, attrs in list(g.nodes(data=True))[:18]:
+            _add_node(
+                n,
+                ntype=attrs.get("asset_type", "host"),
+                zone=attrs.get("network_zone", "corp-lan"),
+                criticality=attrs.get("criticality", 3),
+            )
+        for u, v in list(g.edges())[:24]:
+            if str(u) in nodes_map and str(v) in nodes_map:
+                _add_edge(u, v, label="reachability", severity="LOW", live=False)
+    except Exception:
+        pass
+
+    # 2. Overlay live Windows / shipper incidents & reasoning status
+    if live_stream is not None:
+        for eio in live_stream.latest_eios():
+            iid = eio.get("incident_id", "")
+            actor = (eio.get("actor") or {}).get("id") or "unknown"
+            src = (eio.get("source_entity") or {}).get("host_or_ip") or "LOCAL"
+            tgt = (eio.get("target_entity") or {}).get("host_or_ip") or src
+            cached = live_reasoning_cache.get(iid, {})
+            rec = cached.get("recommendation") or "MONITOR_ONLY"
+            sev = cached.get("severity") or ("HIGH" if eio.get("risk_indicators", {}).get("brute_force_pattern") else "LOW")
+
+            _add_node(actor, ntype="user", zone="identity", criticality=2, severity=sev, rec=rec, live=True)
+            _add_node(src, ntype=(eio.get("source_entity") or {}).get("asset_type", "workstation"), zone=(eio.get("source_entity") or {}).get("network_zone", "corp-lan"), criticality=(eio.get("source_entity") or {}).get("criticality", 3), severity=sev, rec=rec, live=True)
+            _add_node(tgt, ntype=(eio.get("target_entity") or {}).get("asset_type", "server"), zone=(eio.get("target_entity") or {}).get("network_zone", "prod-core"), criticality=(eio.get("target_entity") or {}).get("criticality", 5), severity=sev, rec=rec, live=True)
+
+            _add_edge(actor, src, label="auth", severity=sev, live=True)
+            if src != tgt:
+                _add_edge(src, tgt, label=(eio.get("context") or {}).get("attack_technique_hint") or "access", severity=sev, live=True)
+
+    return jsonify({
+        "nodes": list(nodes_map.values()),
+        "edges": edges,
     })
 
 
@@ -541,9 +678,13 @@ def _on_live_incident(eio: dict):
     initial_reasoning = run_deterministic_reasoning(eio, reason="PENDING_LLM_ANALYSIS")
     _apply_live_reasoning(iid, initial_reasoning, cache_key, eio)
 
-    # 2.3 Background worker queue (max size 50, priority by risk)
+    # 2.3 Background worker queue (max size 200, priority by risk)
     def _on_worker_complete(res):
         try:
+            current_cached = live_reasoning_cache.get(iid, {})
+            current_count = (current_cached.get("_cache_key") or (iid, 0))[1]
+            if event_count < current_count:
+                return
             res_dict = res.model_dump(mode="json") if hasattr(res, "model_dump") else res
             global_debouncer.record_llm_call(iid, event_count, flags, res_dict)
             _apply_live_reasoning(iid, res, cache_key, eio)
@@ -666,24 +807,65 @@ def live_recommendations():
 def live_reason(incident_id):
     if live_stream is None:
         return jsonify({"error": "Live stream is not running."}), 400
-    for eio in live_stream.latest_eios():
-        if eio.get("incident_id") == incident_id:
-            reasoning = run_reasoning(eio)
-            return jsonify({
-                "incident_id": incident_id,
-                "recommendation": reasoning.recommendation,
-                "severity": reasoning.severity,
-                "recommendation_reason": reasoning.recommendation_reason,
-                "recommendation_confidence": reasoning.recommendation_confidence,
-                "execution_mode": "SIMULATION_ONLY",
-                "ranked_actions": [a.model_dump(mode="json") for a in reasoning.ranked_actions],
-                "hypotheses": [h.model_dump(mode="json") for h in reasoning.hypotheses],
-                "structural_validation": [v.model_dump(mode="json") for v in reasoning.structural_validation],
-                "narrative": reasoning.narrative.model_dump(mode="json"),
-                "timing_ms": reasoning.timing_ms,
-                "execution_enabled": False,
-            })
-    return jsonify({"error": "Live incident not found."}), 404
+    target_eio = next((e for e in live_stream.latest_eios() if e.get("incident_id") == incident_id), None)
+    if target_eio is None:
+        return jsonify({"error": "Live incident not found."}), 404
+
+    force_refresh = request.args.get("refresh", "0").lower() in {"1", "true", "yes"}
+    cached = live_reasoning_cache.get(incident_id)
+    if cached and not force_refresh:
+        playbook_data = {"steps": [], "total_steps": 0}
+        guardrails_data = {"authorization_status": "RECOMMENDATION_ONLY", "decision_rationale": "Windows Live mode never executes the recommended action."}
+        try:
+            from reasoning.schema import ReasoningOutput
+            clean_cached = {k: v for k, v in cached.items() if not str(k).startswith("_")}
+            reasoning_obj = ReasoningOutput.model_validate(clean_cached)
+            pb = generate_adaptive_playbook(target_eio, reasoning_obj)
+            gr = evaluate_playbook_guardrails(pb, target_eio)
+            playbook_data = pb.model_dump(mode="json")
+            guardrails_data = gr.model_dump(mode="json")
+        except Exception:
+            pass
+        return jsonify({
+            "incident_id": incident_id,
+            "recommendation": cached.get("recommendation", "MONITOR_ONLY"),
+            "severity": cached.get("severity", "LOW"),
+            "recommendation_reason": cached.get("recommendation_reason", ""),
+            "recommendation_confidence": cached.get("recommendation_confidence", 0.0),
+            "execution_mode": "SIMULATION_ONLY",
+            "ranked_actions": cached.get("ranked_actions", []),
+            "hypotheses": cached.get("hypotheses", []),
+            "structural_validation": cached.get("structural_validation", []),
+            "narrative": cached.get("narrative", {}),
+            "formulas": cached.get("formulas", {}),
+            "reasoning_mode": cached.get("reasoning_mode", ""),
+            "playbook": playbook_data,
+            "guardrails": guardrails_data,
+            "timing_ms": cached.get("timing_ms", {}),
+            "execution_enabled": False,
+        })
+
+    reasoning = run_reasoning(target_eio)
+    pb = generate_adaptive_playbook(target_eio, reasoning)
+    gr = evaluate_playbook_guardrails(pb, target_eio)
+    return jsonify({
+        "incident_id": incident_id,
+        "recommendation": reasoning.recommendation,
+        "severity": reasoning.severity,
+        "recommendation_reason": reasoning.recommendation_reason,
+        "recommendation_confidence": reasoning.recommendation_confidence,
+        "execution_mode": "SIMULATION_ONLY",
+        "ranked_actions": [a.model_dump(mode="json") for a in reasoning.ranked_actions],
+        "hypotheses": [h.model_dump(mode="json") for h in reasoning.hypotheses],
+        "structural_validation": [v.model_dump(mode="json") for v in reasoning.structural_validation],
+        "narrative": reasoning.narrative.model_dump(mode="json"),
+        "formulas": reasoning.formulas.model_dump(mode="json") if reasoning.formulas else {},
+        "reasoning_mode": reasoning.reasoning_mode,
+        "playbook": pb.model_dump(mode="json"),
+        "guardrails": gr.model_dump(mode="json"),
+        "timing_ms": reasoning.timing_ms,
+        "execution_enabled": False,
+    })
 
 
 def _ensure_live_stream_running():

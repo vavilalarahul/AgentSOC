@@ -245,12 +245,14 @@ def test_6_agent_unavailable_circuit_breaker(monkeypatch):
 def test_7_invalid_agent_response_fallback(monkeypatch, sample_eio):
     """Verify corrupted or invalid JSON from specialist agent activates deterministic fallback."""
     import reasoning.llm_client as client
+    import reasoning.nce as nce_module
 
     def mock_send(messages, **kwargs):
         # Return invalid / non-schema text
         return "I am an agent but I do not want to output JSON today.", None
 
     monkeypatch.setattr(client, "send_chat_completion", mock_send)
+    monkeypatch.setattr(nce_module, "send_chat_completion", mock_send)
 
     hyps, narrative, formula, elapsed = run_nce(sample_eio)
     # Must fallback gracefully to deterministic hypotheses

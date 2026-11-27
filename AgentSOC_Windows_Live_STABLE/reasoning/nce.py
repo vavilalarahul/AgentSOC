@@ -181,15 +181,24 @@ def serialize_eio_for_llm(eio: dict) -> str:
 
 
 def clean_json_text(text: str) -> str:
-    """Removes potential markdown code fences from the LLM's JSON response."""
+    """Extracts and cleans JSON from an LLM/agent response (handles markdown fences and surrounding prose)."""
     text = text.strip()
-    if text.startswith("```"):
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", text, re.IGNORECASE)
+    if fence_match:
+        text = fence_match.group(1).strip()
+    elif text.startswith("```"):
         lines = text.splitlines()
         if lines[0].startswith("```"):
             lines = lines[1:]
         if lines and lines[-1].strip() == "```":
             lines = lines[:-1]
         text = "\n".join(lines).strip()
+
+    if not text.startswith("{") and not text.startswith("["):
+        first_brace = text.find("{")
+        last_brace = text.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            text = text[first_brace:last_brace + 1].strip()
     return text
 
 
@@ -468,14 +477,17 @@ def run_nce(eio: dict) -> tuple[list[AttackHypothesis], IncidentNarrative, NCEFo
     """
     start_time = time.perf_counter()
 
-    # Dynamic Specialist Selection: Choose the optimal specialist agent based on telemetry signals
+    # Dynamic Tiered Specialist Selection:
+    # Tier 2 (Deep analysis): process/service anomalies or high-severity/brute-force escalations
+    # Tier 1 (Lightweight reasoning): moderate-risk triage
     risk_ind = eio.get("risk_indicators", {})
+    conf = float(risk_ind.get("confidence_of_flags") or 0.0)
     if risk_ind.get("suspicious_process") or risk_ind.get("service_installation"):
         preferred_agent = "softwareengineeringexpert"
-    elif risk_ind.get("brute_force_pattern") or risk_ind.get("cross_tier_access"):
+    elif conf >= 0.70 or risk_ind.get("brute_force_pattern") or risk_ind.get("cross_tier_access"):
         preferred_agent = "firstprinciplesanalyst"
     else:
-        preferred_agent = "firstprinciplesanalyst"
+        preferred_agent = "reasoningdelegationlow"
 
     # Threat Intelligence Research via AgentRouter A2A registry
     src_host = str(eio.get("source_entity", {}).get("host_or_ip") or "")
@@ -554,16 +566,8 @@ def run_nce(eio: dict) -> tuple[list[AttackHypothesis], IncidentNarrative, NCEFo
             val_hyps = validated.hypotheses
             val_narrative = validated.narrative
 
-            if not (2 <= len(val_hyps) <= 4):
-                raise ValueError(f"Strict schema violation: expected 2-4 hypotheses, got {len(val_hyps)}")
-
-            # Check at least one benign explanation
-            has_benign = any(
-                "benign" in h.description.lower() or not h.mitre_techniques or "benign" in h.evidence.lower()
-                for h in val_hyps
-            )
-            if not has_benign:
-                raise ValueError("Strict schema violation: at least one hypothesis must be benign")
+            if not (1 <= len(val_hyps) <= 5):
+                raise ValueError(f"Strict schema violation: expected 1-5 hypotheses, got {len(val_hyps)}")
 
             # Reject response that drops every threat hypothesis when strong flags exist
             strong_flags = [

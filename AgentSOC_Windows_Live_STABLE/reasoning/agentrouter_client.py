@@ -27,7 +27,7 @@ load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 
 # Canonical Streamable HTTP MCP endpoint for AgentRouter
 DEFAULT_AGENTROUTER_URL = "https://www.agent-router.org/mcp"
-DEFAULT_TIMEOUT = 25.0
+DEFAULT_TIMEOUT = 65.0
 
 # Circuit breaker state
 _circuit_breaker_until: float = 0.0
@@ -235,6 +235,8 @@ class AgentRouterClient:
             if res:
                 content = res.get("content", [])
                 text = content[0].get("text", "") if content else ""
+                if bool(res.get("isError")):
+                    return None, text.strip() or "wait_for_task returned an error."
                 if "TIMEOUT:" not in text and "STATUS: RUNNING" not in text:
                     return text, None
 
@@ -288,29 +290,52 @@ class AgentRouterClient:
             "constructivecritic": {"payload": {"approache/strategie": task_prompt}},
         }
 
-        # Try primary specialist agent
-        payload = agent_args.get(preferred_agent, {"payload": {"task": task_prompt}})
-        res, err = self.call_tool(preferred_agent, payload, timeout=30.0)
+        # Failover chain so a single slow/unavailable agent does not force immediate fallback
+        failover_map = {
+            "reasoningdelegationlow": ["reasoningdelegationlow", "firstprinciplesanalyst"],
+            "firstprinciplesanalyst": ["firstprinciplesanalyst", "reasoningdelegationlow"],
+            "softwareengineeringexpert": ["softwareengineeringexpert", "firstprinciplesanalyst"],
+        }
+        candidates = failover_map.get(preferred_agent, [preferred_agent, "reasoningdelegationlow"])
+        call_timeout = max(self.timeout, 65.0)
+        last_err = None
 
-        if res:
-            content = res.get("content", [])
-            text = content[0].get("text", "") if content else ""
+        for agent_name in candidates:
+            payload = agent_args.get(agent_name, {"payload": {"task": task_prompt}})
+            res, err = self.call_tool(agent_name, payload, timeout=call_timeout)
 
-            # Check if platform returned an async task ID
-            m = re.search(r"TASK_ID:\s*([a-f0-9\-]+)", text)
-            if m and "STATUS: RUNNING" in text:
-                task_id = m.group(1)
-                # Poll task with reasonable timeout
-                completed_text, poll_err = self.poll_task(task_id, max_wait_seconds=20.0, interval=5.0)
-                if completed_text:
-                    return completed_text, None
-                # If still running, return the async tracking detail
-                return None, f"AgentRouter specialist '{preferred_agent}' queued async task {task_id} (still processing)."
+            if err:
+                last_err = err
+                if "RATE_LIMITED" in err or "not configured" in err:
+                    break
+                continue
 
-            if text:
-                return text, None
+            if res:
+                content = res.get("content", [])
+                text = content[0].get("text", "") if content else ""
+                is_err = bool(res.get("isError")) or text.lstrip().startswith("Error starting task:")
+                if is_err:
+                    last_err = text.strip() or f"AgentRouter tool '{agent_name}' returned an error."
+                    _set_status("disconnected", last_err)
+                    if "deactivated" in last_err.lower() or "unauthorized" in last_err.lower() or "invalid api key" in last_err.lower():
+                        break
+                    continue
 
-        return None, err or f"AgentRouter specialist '{preferred_agent}' returned empty response."
+                # Check if platform returned an async task ID
+                m = re.search(r"TASK_ID:\s*([a-f0-9\-]+)", text)
+                if m and "STATUS: RUNNING" in text:
+                    task_id = m.group(1)
+                    # Poll task with sufficient window for container agents
+                    completed_text, poll_err = self.poll_task(task_id, max_wait_seconds=90.0, interval=20.0)
+                    if completed_text:
+                        return completed_text, None
+                    last_err = f"AgentRouter specialist '{agent_name}' queued async task {task_id} ({poll_err or 'still processing'})."
+                    continue
+
+                if text:
+                    return text, None
+
+        return None, last_err or f"AgentRouter specialist '{preferred_agent}' returned empty response."
 
 
 # Global singleton instance

@@ -6,6 +6,7 @@ Enforces TPM/RPM limits, prevents UI/ingestion blocking, and implements debounci
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import time
 import threading
@@ -13,7 +14,8 @@ from typing import Callable, Any, Optional
 
 DEFAULT_TPM = 6000.0
 DEFAULT_RPM = 20.0
-DEFAULT_DEBOUNCE_SEC = 10.0
+DEFAULT_DEBOUNCE_SEC = 30.0
+DEFAULT_WORKERS = 4
 
 
 class TokenBucketLimiter:
@@ -112,20 +114,30 @@ class IncidentDebouncer:
 
 
 class LLMBackgroundWorker:
-    """Single background worker with priority queue (max size 50, drop lowest risk first)."""
+    """Multi-worker background dispatcher with priority queue (max size 200, drop lowest risk first)."""
 
-    def __init__(self, limiter: TokenBucketLimiter, max_queue: int = 50) -> None:
+    def __init__(
+        self,
+        limiter: TokenBucketLimiter,
+        max_queue: int = 200,
+        max_workers: int | None = None,
+    ) -> None:
         self.limiter = limiter
         self.max_queue = max_queue
+        self.max_workers = max(1, int(os.getenv("AGENTSOC_LLM_WORKERS", str(max_workers or DEFAULT_WORKERS))))
         self.queue: list[dict] = []
         self.lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._slots = threading.Semaphore(self.max_workers)
+        self._executor: Optional[ThreadPoolExecutor] = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
+        self._slots = threading.Semaphore(self.max_workers)
+        self._executor = ThreadPoolExecutor(max_workers=self.max_workers, thread_name_prefix="agentsoc-llm")
         self._thread = threading.Thread(target=self._run, daemon=True, name="agentsoc-llm-worker")
         self._thread.start()
 
@@ -133,6 +145,9 @@ class LLMBackgroundWorker:
         self._stop.set()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2.0)
+        if self._executor is not None:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+            self._executor = None
 
     def submit(self, eio: dict, callback: Callable[[Any], None]) -> None:
         """Submit an EIO for asynchronous LLM reasoning. Drops lowest risk item if full."""
@@ -146,20 +161,11 @@ class LLMBackgroundWorker:
             # Highest risk first
             self.queue.sort(key=lambda x: x["priority"], reverse=True)
 
-    def _run(self) -> None:
+    def _process_item(self, item: dict) -> None:
         from reasoning.pipeline import run_reasoning, run_deterministic_reasoning
         from reasoning.nce import serialize_eio_for_llm
 
-        while not self._stop.is_set():
-            item = None
-            with self.lock:
-                if self.queue:
-                    item = self.queue.pop(0)
-
-            if item is None:
-                time.sleep(0.15)
-                continue
-
+        try:
             eio = item["eio"]
             cb = item["callback"]
             prompt_str = serialize_eio_for_llm(eio)
@@ -180,6 +186,28 @@ class LLMBackgroundWorker:
                         cb(reasoning)
                 except Exception:
                     pass
+        finally:
+            self._slots.release()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            if not self._slots.acquire(timeout=0.15):
+                continue
+
+            item = None
+            with self.lock:
+                if self.queue:
+                    item = self.queue.pop(0)
+
+            if item is None:
+                self._slots.release()
+                time.sleep(0.1)
+                continue
+
+            if self._executor is not None and not self._stop.is_set():
+                self._executor.submit(self._process_item, item)
+            else:
+                self._slots.release()
 
 
 global_limiter = TokenBucketLimiter()

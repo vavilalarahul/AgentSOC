@@ -3,6 +3,8 @@
 *.env
 .env.*
 !.env.example
+mcp_config.json
+.agents/
 
 # Python
 __pycache__/

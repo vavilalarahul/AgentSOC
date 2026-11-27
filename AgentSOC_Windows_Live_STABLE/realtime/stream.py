@@ -388,6 +388,7 @@ class RealtimeStream:
                     last_bf_time = self._last_brute_force_ts.get((user_norm, node_norm), 0)
                     is_bf_burst = bool(windows_bruteforce or (last_bf_time and 0 <= (ts - last_bf_time) <= 5))
                     if not is_bf_burst:
+                        self._prior_clusters[key] = self._prior_clusters.get(key, 0) + 1
                         active = None
                         self._active.pop(key, None)
 
@@ -404,7 +405,7 @@ class RealtimeStream:
             eio = enrich_cluster(active, self._incident_seq, seen_before)
             clean_node = "".join(c if c.isalnum() or c in "-_" else "_" for c in key[1])
             clean_user = "".join(c if c.isalnum() or c in "-_." else "_" for c in key[0])
-            eio["incident_id"] = f"INC-RT-{clean_user}-{clean_node}"
+            eio["incident_id"] = f"INC-RT-{clean_user}-{clean_node}" if prior_count == 0 else f"INC-RT-{clean_user}-{clean_node}-{prior_count}"
             eio["ingestion"]["source_system"] = "AgentSOC-Realtime-Stream"
             eio["ingestion"]["raw_event_ref"] = f"stream:{key[0]}:{clean_node}:{active.start_time}-{active.end_time}"
             eio = derive_flags(eio)

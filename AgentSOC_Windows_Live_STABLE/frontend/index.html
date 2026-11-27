@@ -516,6 +516,7 @@
             <button class="nav-link" onclick="switchPage('action')"><span>🛡️</span> Layer 3: Action & Playbooks</button>
             <button class="nav-link" onclick="switchPage('iks')"><span>📚</span> Knowledge Store</button>
             <button class="nav-link" onclick="switchPage('closedloop')"><span>🔄</span> Closed-Loop & State</button>
+            <button class="nav-link" onclick="switchPage('graph')"><span>🕸️</span> Attack Graph</button>
         </nav>
 
 
@@ -528,8 +529,8 @@
         </div>
     </header>
 
-    <!-- INGESTION CONTROL STRIP -->
-    <div class="ingestion-bar">
+    <!-- INGESTION CONTROL STRIP (hidden; replaced by REAL-TIME STREAM bar) -->
+    <div class="ingestion-bar" style="display: none;">
         <div class="ingest-form">
             <span style="font-weight: 600; color: var(--text-secondary);">Telemetry Source:</span>
             <input type="text" id="sourceInput" class="input-box" style="width: 320px;" value="data/raw/auth_sample.txt" placeholder="File path or https:// LANL URL..." />
@@ -1127,6 +1128,38 @@
             </div>
         </section>
 
+        <!-- ============================================================ -->
+        <!-- PAGE 7: ATTACK & TOPOLOGY GRAPH                              -->
+        <!-- ============================================================ -->
+        <section class="view-page" id="page-graph">
+            <div class="page-header">
+                <div>
+                    <div class="page-title"><span>🕸️</span> Attack Path & Network Topology Graph</div>
+                    <div class="page-desc">Live visual graph combining enterprise CMDB/SSE reachability with real-time Windows &amp; shipper host/user activity.</div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <span class="badge badge-red">HIGH / ISOLATE</span>
+                    <span class="badge badge-yellow">MEDIUM / MFA</span>
+                    <span class="badge badge-blue">LOW / MONITOR</span>
+                    <button class="btn btn-primary" onclick="loadAttackGraph()"><span>🔄</span> Refresh Graph</button>
+                </div>
+            </div>
+
+            <div class="grid-2" style="grid-template-columns: 2.3fr 1fr;">
+                <div class="card" style="padding: 12px;">
+                    <svg id="attackGraphSvg" viewBox="0 0 900 520" style="width:100%; height:520px; background:#060a12; border-radius:10px; border:1px solid var(--border);"></svg>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">🔍 Selected Node Details</span>
+                    </div>
+                    <div id="graphNodeInspector" style="font-size:13px; color:var(--text-secondary); line-height:1.7;">
+                        Click any node in the graph to inspect its role, zone, criticality, and live recommendation.
+                    </div>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- TIMING BENCHMARK FOOTER (PAPER TABLE VI) -->
@@ -1244,6 +1277,9 @@
             }
             if (pageId === 'iks') {
                 loadKnowledgeStore();
+            }
+            if (pageId === 'graph') {
+                loadAttackGraph();
             }
         }
 
@@ -1655,8 +1691,8 @@
                             top_recommendation: liveReason.recommendation,
                             narrative: liveReason.narrative || {}
                         },
-                        playbook: {steps: [], total_steps: 0},
-                        guardrails: {authorization_status: "RECOMMENDATION_ONLY", decision_rationale: "Windows Live mode never executes the recommended action."},
+                        playbook: liveReason.playbook || {steps: [], total_steps: 0},
+                        guardrails: liveReason.guardrails || {authorization_status: "RECOMMENDATION_ONLY", decision_rationale: "Windows Live mode never executes the recommended action."},
                         execution: {status: "NOT_EXECUTED"},
                         closed_loop: {summary: "Recommendation only — no response action executed."},
                         timing_ms: liveReason.timing_ms || {}
@@ -2016,6 +2052,84 @@
         }
 
         // LOAD KNOWLEDGE STORE
+        async function loadAttackGraph() {
+            const svg = document.getElementById("attackGraphSvg");
+            const inspector = document.getElementById("graphNodeInspector");
+            if (!svg) return;
+            try {
+                const res = await fetch("/api/graph");
+                const data = await res.json();
+                const nodes = data.nodes || [];
+                const edges = data.edges || [];
+                if (!nodes.length) {
+                    svg.innerHTML = `<text x="450" y="260" fill="#94a3b8" text-anchor="middle" font-size="14">No graph nodes loaded yet.</text>`;
+                    return;
+                }
+
+                const W = 900, H = 520;
+                const liveNodes = nodes.filter(n => n.live);
+                const baseNodes = nodes.filter(n => !n.live);
+                const pos = {};
+
+                baseNodes.forEach((n, i) => {
+                    const ang = (2 * Math.PI * i) / Math.max(1, baseNodes.length);
+                    pos[n.id] = { x: W / 2 + 310 * Math.cos(ang), y: H / 2 + 195 * Math.sin(ang) };
+                });
+                liveNodes.forEach((n, i) => {
+                    const ang = (2 * Math.PI * i) / Math.max(1, liveNodes.length);
+                    const r = liveNodes.length === 1 ? 0 : 115;
+                    pos[n.id] = { x: W / 2 + r * Math.cos(ang), y: H / 2 + r * Math.sin(ang) };
+                });
+
+                const sevColor = (sev) => {
+                    const s = String(sev || "LOW").toUpperCase();
+                    if (s === "CRITICAL" || s === "HIGH") return "#ef4444";
+                    if (s === "MEDIUM") return "#f59e0b";
+                    return "#38bdf8";
+                };
+
+                let html = `<defs><marker id="arrLow" markerWidth="8" markerHeight="8" refX="16" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#334155"/></marker><marker id="arrHigh" markerWidth="8" markerHeight="8" refX="16" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#ef4444"/></marker></defs>`;
+
+                edges.forEach(e => {
+                    const p1 = pos[e.source], p2 = pos[e.target];
+                    if (!p1 || !p2) return;
+                    const isThreat = ["HIGH", "CRITICAL", "MEDIUM"].includes(String(e.severity || "").toUpperCase());
+                    const stroke = e.live ? sevColor(e.severity) : "#1e293b";
+                    html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${e.live ? 2.2 : 1.2}" stroke-opacity="${e.live ? 0.9 : 0.6}" marker-end="url(#${isThreat ? 'arrHigh' : 'arrLow'})" />`;
+                });
+
+                nodes.forEach(n => {
+                    const p = pos[n.id];
+                    const fill = n.live ? sevColor(n.severity) : (n.type === "server" ? "#6366f1" : "#1e3a5f");
+                    const r = n.live ? 16 : 11;
+                    const safeId = escapeHtml(n.id);
+                    html += `<g style="cursor:pointer;" data-nid="${safeId}">
+                        <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="#e2e8f0" stroke-width="${n.live ? 2 : 1}" />
+                        <text x="${p.x}" y="${p.y + r + 13}" fill="#cbd5e1" font-size="10" text-anchor="middle">${safeId.slice(0, 22)}</text>
+                    </g>`;
+                });
+
+                svg.innerHTML = html;
+                svg.querySelectorAll("g[data-nid]").forEach(el => {
+                    el.addEventListener("click", () => {
+                        const node = nodes.find(x => x.id === el.getAttribute("data-nid"));
+                        if (!node) return;
+                        inspector.innerHTML = `
+                            <div><b>Node ID:</b> ${escapeHtml(node.id)}</div>
+                            <div><b>Type:</b> ${escapeHtml(node.type)}</div>
+                            <div><b>Zone:</b> ${escapeHtml(node.zone)}</div>
+                            <div><b>Criticality:</b> ${node.criticality}/10</div>
+                            <div><b>Severity:</b> <span style="color:${sevColor(node.severity)};font-weight:700;">${escapeHtml(node.severity)}</span></div>
+                            <div><b>Live Telemetry:</b> ${node.live ? "Yes (Active)" : "Curated CMDB"}</div>
+                            <div><b>Recommendation:</b> ${escapeHtml(node.recommendation)}</div>
+                        `;
+                    });
+                });
+            } catch (err) {
+                svg.innerHTML = `<text x="450" y="260" fill="#ef4444" text-anchor="middle" font-size="14">Failed to load graph: ${escapeHtml(err.message)}</text>`;
+            }
+        }
+
         async function loadKnowledgeStore() {
             try {
                 const res = await fetch("/api/iks");
@@ -2031,10 +2145,14 @@
                 document.getElementById("iksEdgeCount").textContent = `${edges.length} Zone Edges`;
                 document.getElementById("iksGroupCount").textContent = `${Object.keys(groups).length} Mappings`;
 
-                // Render Users Table
-                document.getElementById("iksUsersTableBody").innerHTML = Object.entries(users).map(([u, info]) => {
+                // Render Users Table (live discovered first)
+                const sortedUsers = Object.entries(users).sort((a, b) => (a[1].source === "live_discovered" ? 0 : 1) - (b[1].source === "live_discovered" ? 0 : 1));
+                document.getElementById("iksUsersTableBody").innerHTML = sortedUsers.map(([u, info]) => {
+                    const isLive = info.source === "live_discovered";
                     const isHash = info.source === "hash_baseline";
-                    const srcBadge = isHash ? '<span class="badge badge-yellow" title="Discovered node (heuristic, not evidence)">hash_baseline (heuristic)</span>' : '<span class="badge badge-green">curated</span>';
+                    const srcBadge = isLive
+                        ? '<span class="badge badge-blue">live_discovered</span>'
+                        : (isHash ? '<span class="badge badge-yellow" title="Discovered node (heuristic, not evidence)">hash_baseline (heuristic)</span>' : '<span class="badge badge-green">curated</span>');
                     return `
                     <tr>
                         <td><strong style="color: var(--accent-blue); font-family: var(--font-mono);">${escapeHtml(u)}</strong></td>
@@ -2046,10 +2164,14 @@
                     </tr>`;
                 }).join("");
 
-                // Render Hosts Table
-                document.getElementById("iksHostsTableBody").innerHTML = Object.entries(hosts).map(([h, info]) => {
+                // Render Hosts Table (live discovered first)
+                const sortedHosts = Object.entries(hosts).sort((a, b) => (a[1].source === "live_discovered" ? 0 : 1) - (b[1].source === "live_discovered" ? 0 : 1));
+                document.getElementById("iksHostsTableBody").innerHTML = sortedHosts.map(([h, info]) => {
+                    const isLive = info.source === "live_discovered";
                     const isHash = info.source === "hash_baseline";
-                    const srcBadge = isHash ? '<span class="badge badge-yellow" title="Discovered node (heuristic, not evidence)">hash_baseline (heuristic)</span>' : '<span class="badge badge-green">curated</span>';
+                    const srcBadge = isLive
+                        ? '<span class="badge badge-blue">live_discovered</span>'
+                        : (isHash ? '<span class="badge badge-yellow" title="Discovered node (heuristic, not evidence)">hash_baseline (heuristic)</span>' : '<span class="badge badge-green">curated</span>');
                     const crit = info.criticality || 3;
                     const critColor = crit >= 8 ? 'var(--accent-red)' : (crit >= 5 ? 'var(--accent-yellow)' : 'var(--accent-blue)');
                     const critNote = (isHash || info.criticality_known === false) ? '<div style="font-size:10px;color:var(--text-muted);">(heuristic, not evidence)</div>' : '';

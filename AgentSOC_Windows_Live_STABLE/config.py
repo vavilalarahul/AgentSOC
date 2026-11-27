@@ -22,7 +22,7 @@ NETWORK_ANOMALY_THRESHOLD = _int_env("AGENTSOC_NETWORK_ANOMALY_THRESHOLD", 1)
 
 # AgentRouter Orchestration Configuration
 AGENTROUTER_URL = os.getenv("AGENTROUTER_URL", "https://www.agent-router.org/mcp")
-AGENTROUTER_TIMEOUT = float(os.getenv("AGENTROUTER_TIMEOUT", "25.0"))
+AGENTROUTER_TIMEOUT = float(os.getenv("AGENTROUTER_TIMEOUT", "65.0"))
 
 # Windows Event IDs collected by the read-only Security Event Log source.
 WINDOWS_EVENT_IDS = {
